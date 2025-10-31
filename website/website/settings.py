@@ -237,3 +237,6 @@ LOGGING = {
         },
     },
 }
+
+
+AUTH_USER_MODEL = "custom_user.CustomUser"
