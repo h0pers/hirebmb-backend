@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Custom apps
     "apps.core",
+    "apps.custom_user",
 ]
 
 MIDDLEWARE = [
