@@ -54,6 +54,9 @@ INSTALLED_APPS = [
     # Custom apps
     "apps.core",
     "apps.custom_user",
+    # Third party apps
+    "rest_framework",
+    "drf_spectacular",
 ]
 
 MIDDLEWARE = [
@@ -240,3 +243,27 @@ LOGGING = {
 
 
 AUTH_USER_MODEL = "custom_user.CustomUser"
+
+
+REST_FRAMEWORK = {
+    "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.AcceptHeaderVersioning",
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_RENDERER_CLASSES": [
+        "rest_framework.renderers.JSONRenderer",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.DjangoModelPermissionsOrAnonReadOnly",
+    ],
+    "PAGE_SIZE": 100,
+    "DEFAULT_VERSION": "v1",
+    "ALLOWED_VERSIONS": ["v1"],
+}
+
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": os.getenv("DOCS_TITLE", "Your Project API"),
+    "DESCRIPTION": os.getenv("DOCS_DESCRIPTION", "Your project description"),
+    "VERSION": os.getenv("DOCS_VERSION", "1.0.0"),
+    "SERVE_INCLUDE_SCHEMA": False,
+}
