@@ -57,6 +57,8 @@ INSTALLED_APPS = [
     # Third party apps
     "rest_framework",
     "drf_spectacular",
+    # Keep django cleanup the last in apps' order (docs recommendation)
+    "django_cleanup.apps.CleanupConfig",
 ]
 
 MIDDLEWARE = [
