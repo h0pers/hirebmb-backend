@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     # Custom apps
     "apps.core",
     "apps.custom_user",
+    "apps.tracker",
     # Third party apps
     "rest_framework",
     "drf_spectacular",

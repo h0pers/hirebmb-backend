@@ -1,0 +1,102 @@
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+from taggit.managers import TaggableManager
+
+from apps.core.models import DescriptiveModel, TimestampModel
+
+# Create your models here.
+
+
+class Achievement(DescriptiveModel, TimestampModel):
+    class Status(models.TextChoices):
+        DRAFT = "draft"
+        IN_PROGRESS = "in_progress"
+        COMPLETED = "completed"
+
+    class Type(models.TextChoices):
+        SKILL = "skill", _("Skill")
+        PROJECT = "project", _("Project")
+        CERTIFICATION = "cert", _("Certification")
+        EVENT = "event", _("Community & Events")
+        MILESTONE = "milestone", _("Milestone")
+        OTHER = "other", _("Other")
+
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+    )
+    type = models.CharField(
+        max_length=20,
+        choices=Type.choices,
+    )
+    tags = TaggableManager()
+    completion_date = models.DateField(
+        null=True,
+        blank=True,
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="tracker_achievements",
+    )
+
+    class Meta:
+        ordering = ["-completion_date", "-created_at"]
+
+    def clean(self):
+        super().clean()
+
+        if self.is_completed is not bool(self.completion_date):
+            if self.is_completed:
+                raise ValidationError(
+                    {"completion_date": _("Completion date is required")}
+                )
+            else:
+                raise ValidationError(
+                    {
+                        "completion_date": _(
+                            "Completion date can be set only if completed"
+                        )
+                    }
+                )
+
+    @property
+    def is_completed(self) -> bool:
+        return self.status == self.Status.COMPLETED
+
+    @property
+    def in_progress(self) -> bool:
+        return self.status == self.Status.IN_PROGRESS
+
+    @property
+    def is_draft(self) -> bool:
+        return self.status == self.Status.DRAFT
+
+
+class AchievementDocument(TimestampModel):
+    name = models.CharField(
+        max_length=255,
+    )
+    achievement = models.ForeignKey(
+        Achievement,
+        on_delete=models.CASCADE,
+        related_name="proofs",
+    )
+    document = models.FileField(
+        validators=[FileExtensionValidator(["pdf", "docx", "txt"])],
+    )
+
+
+class AchievementLink(TimestampModel):
+    name = models.CharField(
+        max_length=255,
+    )
+    achievement = models.ForeignKey(
+        Achievement,
+        on_delete=models.CASCADE,
+        related_name="links",
+    )
+    link = models.URLField()

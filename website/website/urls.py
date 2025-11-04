@@ -29,7 +29,14 @@ urlpatterns = [
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
-    path("api/", include([])),
+    path(
+        "api/",
+        include(
+            [
+                path("tracker/", include("apps.tracker.urls")),
+            ]
+        ),
+    ),
 ]
 
 # django ckeditor 5 urlpatterns
