@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     # Third party apps
     "rest_framework",
     "drf_spectacular",
+    "taggit",
     # Keep django cleanup the last in apps' order (docs recommendation)
     "django_cleanup.apps.CleanupConfig",
 ]
@@ -269,3 +270,6 @@ SPECTACULAR_SETTINGS = {
     "VERSION": os.getenv("DOCS_VERSION", "1.0.0"),
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# Enable case insensitive tags (django-taggit)
+TAGGIT_CASE_INSENSITIVE = True
