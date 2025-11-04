@@ -32,5 +32,8 @@ urlpatterns = [
     path("api/", include([])),
 ]
 
+# django ckeditor 5 urlpatterns
+urlpatterns += (path("ckeditor5/", include("django_ckeditor_5.urls")),)
+
 # Serve media files from MEDIA_ROOT. It will only work when DEBUG=True is set.
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
