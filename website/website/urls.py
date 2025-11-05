@@ -33,6 +33,7 @@ urlpatterns = [
         "api/",
         include(
             [
+                path("auth/", include("apps.authentication.urls")),
                 path("tracker/", include("apps.tracker.urls")),
             ]
         ),
