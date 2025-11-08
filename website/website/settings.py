@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "apps.tracker",
     # Third party apps
     "rest_framework",
+    "django_filters",
     "allauth",  # Required for social auth
     "allauth.account",  # Required for social auth
     "auth_kit",
