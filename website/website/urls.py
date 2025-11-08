@@ -23,13 +23,23 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # django ckeditor 5 urlpatterns
+    path("ckeditor5/", include("django_ckeditor_5.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         "api/docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
-    path("api/", include([])),
+    path("api/auth/", include("auth_kit.urls")),
+    path(
+        "api/",
+        include(
+            [
+                path("tracker/", include("apps.tracker.urls")),
+            ]
+        ),
+    ),
 ]
 
 # Serve media files from MEDIA_ROOT. It will only work when DEBUG=True is set.
