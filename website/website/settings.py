@@ -52,13 +52,10 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Custom apps
     "apps.core",
-    "apps.authentication",
     "apps.custom_user",
     "apps.tracker",
     # Third party apps
     "rest_framework",
-    # Keep "knox" under rest_framework and don't include "rest_framework.authtoken"
-    "knox",
     "drf_spectacular",
     "taggit",
     "django_ckeditor_5",
@@ -245,9 +242,6 @@ REST_FRAMEWORK = {
     "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.AcceptHeaderVersioning",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_AUTHENTICATION_CLASSES": [
-        "knox.auth.TokenAuthentication",
-    ],
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
@@ -257,11 +251,6 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 100,
     "DEFAULT_VERSION": "v1",
     "ALLOWED_VERSIONS": ["v1"],
-}
-
-# Django-Rest-Knox configuration
-REST_KNOX = {
-    "USER_SERIALIZER": "knox.serializers.UserSerializer",
 }
 
 SPECTACULAR_SETTINGS = {
