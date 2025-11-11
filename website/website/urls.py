@@ -42,5 +42,9 @@ urlpatterns = [
     ),
 ]
 
+if settings.DEBUG:
+    # django-silk urlpatterns
+    urlpatterns += [path("silk/", include("silk.urls", namespace="silk"))]
+
 # Serve media files from MEDIA_ROOT. It will only work when DEBUG=True is set.
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

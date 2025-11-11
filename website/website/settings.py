@@ -67,6 +67,10 @@ INSTALLED_APPS = [
     "django_cleanup.apps.CleanupConfig",
 ]
 
+if DEBUG:
+    # Enable django-silk only in Debug mode
+    INSTALLED_APPS.insert(-1, "silk")
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -78,6 +82,11 @@ MIDDLEWARE = [
     # django-allauth middleware
     "allauth.account.middleware.AccountMiddleware",
 ]
+
+if DEBUG:
+    # Activate django-silk middleware only in Debug mode
+    # The order of SilkyMiddleware middleware is sensitive (https://github.com/jazzband/django-silk?tab=readme-ov-file#installation)
+    MIDDLEWARE.insert(0, "silk.middleware.SilkyMiddleware")
 
 ROOT_URLCONF = "website.urls"
 
