@@ -273,6 +273,7 @@ LOGGING = {
     },
 }
 
+# Default user model
 AUTH_USER_MODEL = "custom_user.CustomUser"
 
 ACCOUNT_LOGIN_METHODS = {"email"}
@@ -299,6 +300,7 @@ REST_FRAMEWORK = {
     "ALLOWED_VERSIONS": ["v1"],
 }
 
+# drf-spectacular api documentation settings
 SPECTACULAR_SETTINGS = {
     "TITLE": os.getenv("DOCS_TITLE", "Your Project API"),
     "DESCRIPTION": os.getenv("DOCS_DESCRIPTION", "Your project description"),
