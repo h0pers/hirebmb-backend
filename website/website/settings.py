@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "apps.tracker",
     # Third party apps
     "rest_framework",
+    "django_filters",
     "allauth",  # Required for social auth
     "allauth.account",  # Required for social auth
     "auth_kit",
@@ -65,6 +66,10 @@ INSTALLED_APPS = [
     # Keep django cleanup the last in apps' order (docs recommendation)
     "django_cleanup.apps.CleanupConfig",
 ]
+
+if DEBUG:
+    # Enable django-silk only in Debug mode
+    INSTALLED_APPS.insert(-1, "silk")
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -77,6 +82,11 @@ MIDDLEWARE = [
     # django-allauth middleware
     "allauth.account.middleware.AccountMiddleware",
 ]
+
+if DEBUG:
+    # Activate django-silk middleware only in Debug mode
+    # The order of SilkyMiddleware middleware is sensitive (https://github.com/jazzband/django-silk?tab=readme-ov-file#installation)
+    MIDDLEWARE.insert(0, "silk.middleware.SilkyMiddleware")
 
 ROOT_URLCONF = "website.urls"
 
@@ -116,6 +126,21 @@ if bool(os.getenv("POSTGRES_DB")):
         "HOST": os.environ["POSTGRES_HOST"],
         "PORT": os.environ["POSTGRES_PORT"],
     }
+
+REDIS_HOST = os.getenv("REDIS_HOST", "redis://redis")
+REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
+REDIS_DB = os.getenv("REDIS_DB", 0)
+REDIS_URL = f"{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}"
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": REDIS_URL,
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+    }
+}
 
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
@@ -248,6 +273,7 @@ LOGGING = {
     },
 }
 
+# Default user model
 AUTH_USER_MODEL = "custom_user.CustomUser"
 
 ACCOUNT_LOGIN_METHODS = {"email"}
@@ -260,6 +286,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "auth_kit.authentication.JWTCookieAuthentication",
     ],
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+    ],
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
@@ -271,12 +300,17 @@ REST_FRAMEWORK = {
     "ALLOWED_VERSIONS": ["v1"],
 }
 
+# drf-spectacular api documentation settings
 SPECTACULAR_SETTINGS = {
     "TITLE": os.getenv("DOCS_TITLE", "Your Project API"),
     "DESCRIPTION": os.getenv("DOCS_DESCRIPTION", "Your project description"),
     "VERSION": os.getenv("DOCS_VERSION", "1.0.0"),
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+CELERY_BROKER_URL = REDIS_URL
+CELERY_RESULT_BACKEND = REDIS_URL
+CELERY_IMPORTS = ["apps"]
 
 # Enable case insensitive tags (django-taggit)
 TAGGIT_CASE_INSENSITIVE = True
