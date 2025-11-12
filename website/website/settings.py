@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "apps.custom_user",
     "apps.tracker",
     # Third party apps
+    "cachalot",
     "rest_framework",
     "django_filters",
     "allauth",  # Required for social auth
