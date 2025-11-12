@@ -127,6 +127,21 @@ if bool(os.getenv("POSTGRES_DB")):
         "PORT": os.environ["POSTGRES_PORT"],
     }
 
+REDIS_HOST = os.getenv("REDIS_HOST", "redis://redis")
+REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
+REDIS_DB = os.getenv("REDIS_DB", 0)
+REDIS_URL = f"{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}"
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": REDIS_URL,
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+    }
+}
+
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
 
