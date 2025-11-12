@@ -48,6 +48,25 @@ services:
       - "./letsencrypt:/letsencrypt"
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
 
+  redis:
+    image: redis:alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+
+  celery:
+    build: .
+    image: celery-worker
+    restart: unless-stopped
+    command: celery -A website worker -E -l info --logfile=/var/log/celery.log
+    env_file: .env
+    volumes:
+      - celery-data:/var/log/
+    depends_on:
+      - redis
+
 volumes:
   postgres-data:
   media-data:
+  redis-data:
+  celery-data:
