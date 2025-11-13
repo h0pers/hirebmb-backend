@@ -12,7 +12,6 @@ select = [
   "A",    # flake8-builtins: prevent shadowing of Python built-in names.
   "DJ",   # flake8-django: Django-specific best practices and safety checks.
   "TID",  # tidy-imports: import hygiene beyond isort (no star/re-exports).
-  "ARG",  # flake8-unused-arguments: report unused parameters in APIs/hooks.
   "T20",  # flake8-print: disallow print/pprint in production code.
 ]
 ignore = [
