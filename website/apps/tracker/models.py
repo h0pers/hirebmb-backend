@@ -1,13 +1,21 @@
+import uuid
+
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
+from django.db.models import F
 from django.utils.translation import gettext_lazy as _
 from taggit.managers import TaggableManager
 
 from apps.core.models import DescriptiveModel, TimestampModel
 
 # Create your models here.
+
+
+def document_upload_path(instance: "AchievementDocument", filename: str) -> str:
+    return f"achievements/{instance.achievement_id}/documents/{filename}"
 
 
 class Achievement(DescriptiveModel, TimestampModel):
@@ -32,6 +40,10 @@ class Achievement(DescriptiveModel, TimestampModel):
         max_length=20,
         choices=Type.choices,
     )
+    other_type_name = models.CharField(
+        max_length=20,
+        blank=True,
+    )
     tags = TaggableManager()
     completion_date = models.DateField(
         null=True,
@@ -43,11 +55,31 @@ class Achievement(DescriptiveModel, TimestampModel):
         related_name="tracker_achievements",
     )
 
-    class Meta:
-        ordering = ["-completion_date", "-created_at"]
+    class Meta(DescriptiveModel.Meta, TimestampModel.Meta):
+        ordering = [
+            F("completion_date").desc(nulls_last=True),
+            "-created_at",
+        ]
+        indexes = [
+            *DescriptiveModel.Meta.indexes,
+            GinIndex(
+                name="%(class)s_otn_trgm_gin",
+                fields=["other_type_name"],
+                opclasses=["gin_trgm_ops"],
+            ),
+        ]
 
     def clean(self):
         super().clean()
+
+        if self.other_type_name and self.type != self.Type.OTHER:
+            raise ValidationError(
+                {
+                    "other_type_name": _(
+                        "Other type name is allowed only for 'Other' type"
+                    ),
+                }
+            )
 
         if self.is_completed is not bool(self.completion_date):
             if self.is_completed:
@@ -86,7 +118,12 @@ class AchievementDocument(TimestampModel):
         related_name="proofs",
     )
     document = models.FileField(
+        upload_to=document_upload_path,
         validators=[FileExtensionValidator(["pdf", "docx", "txt"])],
+    )
+    document_text = models.TextField(
+        blank=True,
+        editable=False,
     )
 
 
@@ -100,3 +137,33 @@ class AchievementLink(TimestampModel):
         related_name="links",
     )
     link = models.URLField()
+
+
+class AnalyticsReport(TimestampModel):
+    class Status(models.TextChoices):
+        COMPLETED = "completed", _("Completed")
+        PROCESSING = "processing", _("Processing")
+        CREATED = "created", _("Created")
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="tracker_analytics_reports",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.CREATED,
+    )
+    file = models.FileField(
+        null=True,
+    )
+    complete_time = models.DateTimeField(
+        null=True,
+        editable=False,
+    )

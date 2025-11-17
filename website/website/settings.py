@@ -50,11 +50,13 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres.search",
     # Custom apps
     "apps.core",
     "apps.custom_user",
     "apps.tracker",
     # Third party apps
+    "cachalot",
     "rest_framework",
     "django_filters",
     "allauth",  # Required for social auth
@@ -306,6 +308,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": os.getenv("DOCS_DESCRIPTION", "Your project description"),
     "VERSION": os.getenv("DOCS_VERSION", "1.0.0"),
     "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 CELERY_BROKER_URL = REDIS_URL
