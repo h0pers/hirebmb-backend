@@ -308,6 +308,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": os.getenv("DOCS_DESCRIPTION", "Your project description"),
     "VERSION": os.getenv("DOCS_VERSION", "1.0.0"),
     "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 CELERY_BROKER_URL = REDIS_URL
