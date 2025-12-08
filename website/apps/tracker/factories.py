@@ -2,7 +2,7 @@ import factory
 from factory import fuzzy
 from factory.django import DjangoModelFactory
 
-from apps.custom_user.factories import UserFactory
+from apps.authentication.factories import UserFactory
 
 from .models import Achievement, AchievementLink
 
@@ -17,7 +17,7 @@ class AchievementFactory(DjangoModelFactory):
     user = factory.SubFactory(UserFactory)
     description = factory.Faker("text")
     description_html = factory.Faker("text")
-    completion_date = None
+    completion_date = factory.Faker("date")
 
 
 class AchievementLinkFactory(DjangoModelFactory):

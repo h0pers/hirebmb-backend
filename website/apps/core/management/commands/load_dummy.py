@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.custom_user.factories import UserFactory
+from apps.authentication.factories import UserFactory
 from apps.tracker.factories import AchievementFactory, AchievementLinkFactory
 from apps.tracker.models import Achievement, AchievementDocument, AchievementLink
 

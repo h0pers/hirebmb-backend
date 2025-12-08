@@ -53,7 +53,7 @@ INSTALLED_APPS = [
     "django.contrib.postgres.search",
     # Custom apps
     "apps.core",
-    "apps.custom_user",
+    "apps.authentication",
     "apps.tracker",
     # Third party apps
     "cachalot",
@@ -276,7 +276,7 @@ LOGGING = {
 }
 
 # Default user model
-AUTH_USER_MODEL = "custom_user.CustomUser"
+AUTH_USER_MODEL = "authentication.CustomUser"
 
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
