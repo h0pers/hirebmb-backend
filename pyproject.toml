@@ -90,5 +90,9 @@ max-complexity = 10
 # Preserve types, even if a file imports `from __future__ import annotations`.
 keep-runtime-typing = true
 
+[tool.ruff.lint.per-file-ignores]
+# Split-settings env files reference vars defined in base settings at runtime
+"website/website/settings/environments/*.py" = ["F821"]
+
 [tool.uv.sources]
 django-testcontainers-plus = { git = "https://github.com/WoodyWoodster/django-testcontainers-plus.git" }
