@@ -1,13 +1,13 @@
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17-alpine
     env_file: .env
     restart: unless-stopped
     volumes:
       - "postgres-data:/var/lib/postgresql/data/"
 
   redis:
-    image: redis:alpine
+    image: redis:8.4-alpine
     restart: unless-stopped
     volumes:
       - redis-data:/data
@@ -17,7 +17,7 @@ services:
     image: backend
     env_file: .env
     environment:
-      - "DJANGO_DEBUG=true"
+      - "DJANGO_ENV=development"
     restart: unless-stopped
     command: ["/docker-cmd.sh", "--debug"]
     volumes:
