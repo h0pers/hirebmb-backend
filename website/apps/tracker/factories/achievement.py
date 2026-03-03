@@ -3,8 +3,7 @@ from factory import fuzzy
 from factory.django import DjangoModelFactory
 
 from apps.authentication.factories import UserFactory
-
-from .models import Achievement, AchievementLink
+from apps.tracker.models import Achievement, AchievementLink
 
 
 class AchievementFactory(DjangoModelFactory):
@@ -21,9 +20,9 @@ class AchievementFactory(DjangoModelFactory):
 
 
 class AchievementLinkFactory(DjangoModelFactory):
+    class Meta:
+        model = AchievementLink
+
     name = factory.Faker("name")
     link = factory.Faker("url")
     achievement = factory.SubFactory(AchievementFactory)
-
-    class Meta:
-        model = AchievementLink

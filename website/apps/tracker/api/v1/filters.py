@@ -4,7 +4,7 @@ from taggit.models import Tag
 
 from apps.core.services.descriptive_search_service import DescriptiveSearchService
 from apps.tracker.models import Achievement
-from apps.tracker.services.achievement_search_service import AchievementSearchService
+from apps.tracker.services import AchievementSearchService
 
 
 class AchievementFilterSet(filters.FilterSet):

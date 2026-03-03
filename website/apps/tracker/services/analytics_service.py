@@ -8,7 +8,7 @@ from django.utils import timezone
 from apps.tracker.models import Achievement
 
 
-@dataclass
+@dataclass(frozen=True)
 class PeriodSummary:
     start_date: date
     end_date: date

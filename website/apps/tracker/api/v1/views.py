@@ -6,14 +6,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
-from apps.tracker.filters import AchievementFilterSet
-from apps.tracker.models import (
-    Achievement,
-    AchievementDocument,
-    AchievementLink,
-)
-from apps.tracker.pagination import AchievementPagination
-from apps.tracker.serializers import (
+from apps.tracker.api.v1.filters import AchievementFilterSet
+from apps.tracker.api.v1.pagination import AchievementPagination
+from apps.tracker.api.v1.serializers import (
     AchievementDocumentSerializer,
     AchievementLinkSerializer,
     AchievementSerializer,
@@ -27,7 +22,12 @@ from apps.tracker.serializers import (
     UpdateAchievementDocumentSerializer,
     UploadAchievementDocumentSerializer,
 )
-from apps.tracker.services.analytics_service import TrackerAnalyticService
+from apps.tracker.models import (
+    Achievement,
+    AchievementDocument,
+    AchievementLink,
+)
+from apps.tracker.services import TrackerAnalyticService
 
 # Create your views here.
 
