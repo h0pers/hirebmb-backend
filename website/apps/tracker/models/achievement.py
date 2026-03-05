@@ -50,6 +50,13 @@ class Achievement(DescriptiveModel, TimestampModel):
         on_delete=models.CASCADE,
         related_name="tracker_achievements",
     )
+    career_event = models.ForeignKey(
+        "CareerEvent",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="achievements",
+    )
 
     class Meta(DescriptiveModel.Meta, TimestampModel.Meta):
         ordering = [
