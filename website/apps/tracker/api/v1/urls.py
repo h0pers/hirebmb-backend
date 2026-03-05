@@ -6,9 +6,9 @@ from . import views
 
 app_name = "v1"
 
-
 router = DefaultRouter()
 router.register("achievements", views.AchievementViewSet, basename="achievements")
+router.register("career-events", views.CareerEventViewSet, basename="career-events")
 
 achievements_router = NestedDefaultRouter(router, "achievements", lookup="achievement")
 achievements_router.register(

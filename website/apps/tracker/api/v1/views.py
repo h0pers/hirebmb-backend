@@ -2,17 +2,20 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
-from apps.tracker.api.v1.filters import AchievementFilterSet
+from apps.tracker.api.v1.filters import AchievementFilterSet, CareerEventFilterSet
 from apps.tracker.api.v1.pagination import AchievementPagination
 from apps.tracker.api.v1.serializers import (
     AchievementDocumentSerializer,
     AchievementLinkSerializer,
     AchievementSerializer,
     AdminAchievementSerializer,
+    AdminCareerEventSerializer,
+    CareerEventSerializer,
     CreateAchievementDocumentSerializer,
     OverviewAnalyticsSerializer,
     PeriodComparisonSerializer,
@@ -26,6 +29,7 @@ from apps.tracker.models import (
     Achievement,
     AchievementDocument,
     AchievementLink,
+    CareerEvent,
 )
 from apps.tracker.services import TrackerAnalyticService
 
@@ -115,6 +119,23 @@ class AchievementDocumentViewSet(ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(status=status.HTTP_200_OK)
+
+
+class CareerEventViewSet(ModelViewSet):
+    permission_classes = [IsAuthenticated]
+    serializer_class = CareerEventSerializer
+    filterset_class = CareerEventFilterSet
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff:
+            return CareerEvent.objects.all()
+        return user.career_events.all()
+
+    def get_serializer_class(self):
+        if self.request.user.is_staff:
+            return AdminCareerEventSerializer
+        return self.serializer_class
 
 
 class AnalyticsOverviewView(APIView):
