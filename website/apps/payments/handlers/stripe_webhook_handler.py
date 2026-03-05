@@ -6,47 +6,57 @@ from stripe import Event
 from apps.payments.models import Subscription
 from apps.payments.services.stripe.subscription_service import StripeSubscriptionService
 
+from .base import EventHandler
+
 logger = logging.getLogger(__name__)
 
-# Type alias for event handler methods
 EventHandlerMethod = Callable[[], bool]
 
 
-class StripeWebhookHandler:
-    """
-    Handles Stripe webhook events.
-
-    This class satisfies the EventHandler protocol without explicit inheritance,
-    demonstrating structural subtyping (duck typing with type safety).
-    """
-
-    # Class-level registry mapping event types to handler method names.
-    # This separates configuration from logic and makes it easy to extend.
-    EVENT_HANDLER_REGISTRY: dict[str, str] = {
-        "customer.subscription.created": "_handle_subscription_event",
-        "customer.subscription.updated": "_handle_subscription_event",
-        "customer.subscription.deleted": "_handle_subscription_event",
-    }
+class StripeWebhookHandler(EventHandler):
+    """Handles Stripe webhook events."""
 
     def __init__(self, event: Event) -> None:
         self.event = event
         self.data = event.data.object
+        self._registry: dict[str, EventHandlerMethod] = {
+            "customer.subscription.created": self._handle_subscription_created,
+            "customer.subscription.updated": self._handle_subscription_event,
+            "customer.subscription.deleted": self._handle_subscription_event,
+        }
 
     def handle(self) -> bool:
-        """
-        Route the event to the appropriate handler.
+        handler = self._registry.get(self.event.type)
 
-        Returns:
-            True if handled successfully, False if unhandled or failed.
-        """
-        handler_name = self.EVENT_HANDLER_REGISTRY.get(self.event.type)
-
-        if handler_name is None:
+        if handler is None:
             logger.debug("Unhandled event type: %s", self.event.type)
             return False
 
-        handler: EventHandlerMethod = getattr(self, handler_name)
         return handler()
+
+    def _handle_subscription_created(self) -> bool:
+        """
+        Sync subscription on creation.
+
+        The subscription may not exist in the DB yet if the webhook arrives
+        before the checkout flow persists it - log at debug, not warning.
+        """
+        stripe_subscription_id = self.data.id
+
+        try:
+            subscription = Subscription.objects.get(
+                stripe_subscription_id=stripe_subscription_id
+            )
+        except Subscription.DoesNotExist:
+            logger.debug(
+                "Subscription %s not found on created event - may not be persisted yet",
+                stripe_subscription_id,
+            )
+            return False
+
+        StripeSubscriptionService.sync_subscription(subscription, self.data)
+        logger.info("Synced subscription %s (created)", stripe_subscription_id)
+        return True
 
     def _handle_subscription_event(self) -> bool:
         """Sync subscription data from Stripe webhook payload."""
@@ -57,7 +67,11 @@ class StripeWebhookHandler:
                 stripe_subscription_id=stripe_subscription_id
             )
         except Subscription.DoesNotExist:
-            logger.warning("Subscription not found: %s", stripe_subscription_id)
+            logger.warning(
+                "Subscription %s not found for event %s",
+                stripe_subscription_id,
+                self.event.type,
+            )
             return False
 
         StripeSubscriptionService.sync_subscription(subscription, self.data)

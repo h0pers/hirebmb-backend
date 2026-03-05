@@ -1,6 +1,5 @@
 import stripe
 from django.contrib.auth.models import AbstractUser
-from django.core.exceptions import ObjectDoesNotExist
 
 from apps.payments.models import StripeCustomer, Subscription
 
@@ -11,9 +10,7 @@ class StripeCustomerService:
         customer = stripe.Customer.create(
             name=user.get_full_name(),
             email=user.email,
-            metadata={
-                "user_id": str(user.pk),
-            },
+            metadata={"user_id": str(user.pk)},
         )
         return StripeCustomer.objects.create(
             stripe_customer_id=customer.id,
@@ -24,9 +21,8 @@ class StripeCustomerService:
     def sync_customer_with_user(user: AbstractUser):
         stripe_customer, created = StripeCustomerService.get_or_create_customer(user)
         if not created:
-            stripe_customer_id = stripe_customer.stripe_customer_id
             stripe.Customer.modify(
-                stripe_customer_id,
+                stripe_customer.stripe_customer_id,
                 name=user.get_full_name(),
                 email=user.email,
             )
@@ -34,16 +30,14 @@ class StripeCustomerService:
     @staticmethod
     def get_or_create_customer(user: AbstractUser) -> tuple[StripeCustomer, bool]:
         try:
-            stripe_customer = user.stripe_customer
-            created = False
-
-        except ObjectDoesNotExist:
-            stripe_customer = StripeCustomerService.create_customer(user)
-            created = True
-
-        return stripe_customer, created
+            return user.stripe_customer, False
+        except StripeCustomer.DoesNotExist:
+            return StripeCustomerService.create_customer(user), True
 
     @staticmethod
     def get_active_subscription(user: AbstractUser) -> Subscription | None:
-        stripe_customer, _ = StripeCustomerService.get_or_create_customer(user)
+        try:
+            stripe_customer = user.stripe_customer
+        except StripeCustomer.DoesNotExist:
+            return None
         return Subscription.objects.active(stripe_customer).first()

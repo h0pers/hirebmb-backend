@@ -1,4 +1,4 @@
-import json
+import logging
 
 import stripe
 from django.conf import settings
@@ -9,29 +9,29 @@ from rest_framework import status
 from stripe import SignatureVerificationError
 
 from .exceptions import WebhookError
-from .handlers import StripeWebhookHandler
+from .handlers import EventHandler, StripeWebhookHandler
+
+logger = logging.getLogger(__name__)
 
 
 @csrf_exempt
-@transaction.atomic
 def webhook(request):
     payload = request.body
     sig_header = request.headers.get("stripe-signature")
 
     try:
-        stripe.Event.construct_from(json.loads(payload), stripe.api_key)
         event = stripe.Webhook.construct_event(
             payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
         )
     except (ValueError, SignatureVerificationError):
-        # Invalid payload
+        logger.warning("Invalid Stripe webhook signature or payload")
         return HttpResponse(status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        stripe_handler = StripeWebhookHandler(event)
-        stripe_handler.handle()
+        handler: EventHandler = StripeWebhookHandler(event)
+        with transaction.atomic():
+            handler.handle()
     except WebhookError as e:
-        data = e.get_full_details()
-        return JsonResponse(data, status=e.status_code)
+        return JsonResponse(e.get_full_details(), status=e.status_code)
 
     return HttpResponse(status=status.HTTP_200_OK)

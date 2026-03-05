@@ -13,7 +13,8 @@ from apps.core.models import DescriptiveModel
 class DescriptiveSearchService:
     @staticmethod
     def search(
-        query: str, queryset: QuerySet[DescriptiveModel]
+        query: str,
+        queryset: QuerySet[DescriptiveModel],
     ) -> QuerySet[DescriptiveModel]:
         if not query:
             return queryset.none()

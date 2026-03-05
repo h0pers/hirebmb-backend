@@ -10,12 +10,11 @@ class StripeCustomerPortalService:
     @staticmethod
     def create_customer_portal_session(
         user: AbstractUser,
-        return_url: str = settings.STRIPE_CUSTOMER_PORTAL_RETURN_URL,
+        return_url: str | None = None,
     ) -> Session:
         stripe_customer, _ = StripeCustomerService.get_or_create_customer(user)
-        stripe_customer_id = stripe_customer.stripe_customer_id
         session = stripe.billing_portal.Session.create(
-            customer=stripe_customer_id,
-            return_url=return_url,
+            customer=stripe_customer.stripe_customer_id,
+            return_url=return_url or settings.STRIPE_CUSTOMER_PORTAL_RETURN_URL,
         )
         return session
