@@ -19,8 +19,12 @@ from .analytics import (
     TimelineAnalyticsSerializer,
     TimelineItemSerializer,
 )
+from .career_event import AdminCareerEventSerializer, CareerEventSerializer
 
 __all__ = [
+    # CareerEvent
+    "CareerEventSerializer",
+    "AdminCareerEventSerializer",
     # Achievement
     "AchievementSerializer",
     "AdminAchievementSerializer",
