@@ -113,21 +113,17 @@ class AchievementLinkSerializer(serializers.ModelSerializer):
 class AchievementDocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = AchievementDocument
-        fields = "__all__"
-        read_only_fields = [
+        fields = [
+            "id",
             "achievement",
-        ]
-
-
-class CreateAchievementDocumentSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = AchievementDocument
-        exclude = [
+            "name",
             "document",
-            "document_text",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = [
             "achievement",
+            "document_text",
         ]
 
 
@@ -136,12 +132,4 @@ class UpdateAchievementDocumentSerializer(serializers.ModelSerializer):
         model = AchievementDocument
         fields = [
             "name",
-        ]
-
-
-class UploadAchievementDocumentSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = AchievementDocument
-        fields = [
-            "document",
         ]

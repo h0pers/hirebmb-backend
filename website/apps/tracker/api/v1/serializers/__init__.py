@@ -3,9 +3,7 @@ from .achievement import (
     AchievementLinkSerializer,
     AchievementSerializer,
     AdminAchievementSerializer,
-    CreateAchievementDocumentSerializer,
     UpdateAchievementDocumentSerializer,
-    UploadAchievementDocumentSerializer,
 )
 from .analytics import (
     OverviewAnalyticsSerializer,
@@ -30,9 +28,7 @@ __all__ = [
     "AdminAchievementSerializer",
     "AchievementLinkSerializer",
     "AchievementDocumentSerializer",
-    "CreateAchievementDocumentSerializer",
     "UpdateAchievementDocumentSerializer",
-    "UploadAchievementDocumentSerializer",
     # Analytics
     "SkillTagAnalyticsSerializer",
     "OverviewAnalyticsSerializer",

@@ -1,7 +1,5 @@
-from rest_framework import status
-from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
-from rest_framework.parsers import MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,14 +14,12 @@ from apps.tracker.api.v1.serializers import (
     AdminAchievementSerializer,
     AdminCareerEventSerializer,
     CareerEventSerializer,
-    CreateAchievementDocumentSerializer,
     OverviewAnalyticsSerializer,
     PeriodComparisonSerializer,
     PortfolioOverviewAnalyticsSerializer,
     SkillTagAnalyticsSerializer,
     TimelineAnalyticsSerializer,
     UpdateAchievementDocumentSerializer,
-    UploadAchievementDocumentSerializer,
 )
 from apps.tracker.models import (
     Achievement,
@@ -78,13 +74,13 @@ class AchievementLinkViewSet(ModelViewSet):
 
 class AchievementDocumentViewSet(ModelViewSet):
     serializer_class = AchievementDocumentSerializer
+    parser_classes = [MultiPartParser, FormParser]
 
     def get_queryset(self):
         user = self.request.user
         achievement_pk = self.kwargs["achievement_pk"]
 
         if user.is_staff:
-            # All documents available only for staff users
             return AchievementDocument.objects.filter(achievement=achievement_pk)
 
         return AchievementDocument.objects.filter(
@@ -97,28 +93,9 @@ class AchievementDocumentViewSet(ModelViewSet):
         serializer.save(achievement=achievement)
 
     def get_serializer_class(self):
-        if self.action == "create":
-            return CreateAchievementDocumentSerializer
-
-        elif self.action in ("update", "partial_update"):
+        if self.action in ("update", "partial_update"):
             return UpdateAchievementDocumentSerializer
-
         return self.serializer_class
-
-    @action(
-        detail=True,
-        methods=["put"],
-        serializer_class=UploadAchievementDocumentSerializer,
-        parser_classes=[
-            MultiPartParser,
-        ],
-    )
-    def upload(self, request, *args, **kwargs):
-        obj = self.get_object()
-        serializer = self.get_serializer(instance=obj, data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(status=status.HTTP_200_OK)
 
 
 class CareerEventViewSet(ModelViewSet):
