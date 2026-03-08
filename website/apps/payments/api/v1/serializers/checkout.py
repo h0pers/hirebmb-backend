@@ -26,7 +26,6 @@ class CheckoutSerializer(serializers.Serializer):
             )
 
         attrs["stripe_customer"] = stripe_customer
-        attrs["active_subscriptions"] = active_subscriptions
 
         return attrs
 
