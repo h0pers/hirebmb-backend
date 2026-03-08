@@ -3,6 +3,7 @@ from collections.abc import Callable
 
 from stripe import Event
 
+from apps.payments.exceptions import WebhookError
 from apps.payments.models import Subscription
 from apps.payments.services.stripe.subscription_service import StripeSubscriptionService
 
@@ -10,7 +11,7 @@ from .base import EventHandler
 
 logger = logging.getLogger(__name__)
 
-EventHandlerMethod = Callable[[], bool]
+EventHandlerMethod = Callable[[], None]
 
 
 class StripeWebhookHandler(EventHandler):
@@ -25,40 +26,22 @@ class StripeWebhookHandler(EventHandler):
             "customer.subscription.deleted": self._handle_subscription_event,
         }
 
-    def handle(self) -> bool:
+    def handle(self) -> None:
         handler = self._registry.get(self.event.type)
 
         if handler is None:
             logger.debug("Unhandled event type: %s", self.event.type)
-            return False
+            return
 
-        return handler()
+        handler()
 
-    def _handle_subscription_created(self) -> bool:
-        """
-        Sync subscription on creation.
-
-        The subscription may not exist in the DB yet if the webhook arrives
-        before the checkout flow persists it - log at debug, not warning.
-        """
+    def _handle_subscription_created(self) -> None:
+        """Create or sync a subscription from the Stripe webhook payload."""
         stripe_subscription_id = self.data.id
+        StripeSubscriptionService.subscribe(self.data)
+        logger.info("Subscription %s created", stripe_subscription_id)
 
-        try:
-            subscription = Subscription.objects.get(
-                stripe_subscription_id=stripe_subscription_id
-            )
-        except Subscription.DoesNotExist:
-            logger.debug(
-                "Subscription %s not found on created event - may not be persisted yet",
-                stripe_subscription_id,
-            )
-            return False
-
-        StripeSubscriptionService.sync_subscription(subscription, self.data)
-        logger.info("Synced subscription %s (created)", stripe_subscription_id)
-        return True
-
-    def _handle_subscription_event(self) -> bool:
+    def _handle_subscription_event(self) -> None:
         """Sync subscription data from Stripe webhook payload."""
         stripe_subscription_id = self.data.id
 
@@ -67,12 +50,9 @@ class StripeWebhookHandler(EventHandler):
                 stripe_subscription_id=stripe_subscription_id
             )
         except Subscription.DoesNotExist:
-            logger.warning(
-                "Subscription %s not found for event %s",
-                stripe_subscription_id,
-                self.event.type,
+            raise WebhookError(
+                f"Subscription {stripe_subscription_id} not found for event {self.event.type}"
             )
-            return False
 
         StripeSubscriptionService.sync_subscription(subscription, self.data)
         logger.info(
@@ -80,4 +60,3 @@ class StripeWebhookHandler(EventHandler):
             stripe_subscription_id,
             self.event.type,
         )
-        return True

@@ -11,6 +11,6 @@ class EventHandler(Protocol):
     without explicit inheritance.
     """
 
-    def handle(self) -> bool:
-        """Process the event. Returns True if handled, False otherwise."""
+    def handle(self) -> None:
+        """Process the event. Raise an exception if handling fails."""
         ...
