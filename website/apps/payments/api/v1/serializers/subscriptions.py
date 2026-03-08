@@ -56,7 +56,9 @@ class SubscriptionSerializer(serializers.ModelSerializer):
         ]
 
     def _get_first_item(self, obj):
-        return obj.items.select_related("price__product").first()
+        if not hasattr(self, "_first_item"):
+            self._first_item = obj.items.select_related("price__product").first()
+        return self._first_item
 
     def get_product(self, obj):
         item = self._get_first_item(obj)
