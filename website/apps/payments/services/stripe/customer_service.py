@@ -1,5 +1,6 @@
 import stripe
 from django.contrib.auth.models import AbstractUser
+from django.db import transaction
 
 from apps.payments.models import StripeCustomer, Subscription
 
@@ -28,9 +29,14 @@ class StripeCustomerService:
             )
 
     @staticmethod
+    @transaction.atomic
     def get_or_create_customer(user: AbstractUser) -> tuple[StripeCustomer, bool]:
+        # Lock the user row to serialize concurrent requests for the same user.
+        # Without this, two concurrent checkouts could both see DoesNotExist
+        # and create duplicate Stripe customers.
+        user.__class__.objects.select_for_update().filter(pk=user.pk).exists()
         try:
-            return user.stripe_customer, False
+            return StripeCustomer.objects.get(user=user), False
         except StripeCustomer.DoesNotExist:
             return StripeCustomerService.create_customer(user), True
 
