@@ -15,6 +15,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment: test
 
     steps:
       - name: Checkout
@@ -24,11 +25,17 @@ jobs:
         id: buildx
         uses: docker/setup-buildx-action@v2
 
-      - name: Test and submit coverage report
+      - name: Create .env file
         run: |
-          docker build -t django-docker-template:master .
-          docker run --rm -v $(pwd)/website/:/usr/src/website django-docker-template:master ./pytest.sh
-          pip install coveralls
-          cd website && coveralls --service=github
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          cat > .env <<EOF
+          STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          EOF
+
+      - name: Test
+        run: |
+          docker build -t backend:master .
+          docker run --rm \
+            -v $(pwd)/.env:/usr/src/.env \
+            -v $(pwd)/website/:/usr/src/website \
+            backend:master ./pytest.sh

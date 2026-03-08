@@ -2,13 +2,13 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from rest_framework_nested.routers import NestedDefaultRouter
 
-from apps.tracker import views
+from . import views
 
-app_name = "tracker"
-
+app_name = "v1"
 
 router = DefaultRouter()
 router.register("achievements", views.AchievementViewSet, basename="achievements")
+router.register("career-events", views.CareerEventViewSet, basename="career-events")
 
 achievements_router = NestedDefaultRouter(router, "achievements", lookup="achievement")
 achievements_router.register(

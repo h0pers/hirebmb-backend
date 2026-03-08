@@ -3,8 +3,8 @@ from django.db.models import F
 from taggit.models import Tag
 
 from apps.core.services.descriptive_search_service import DescriptiveSearchService
-from apps.tracker.models import Achievement
-from apps.tracker.services.achievement_search_service import AchievementSearchService
+from apps.tracker.models import Achievement, CareerEvent
+from apps.tracker.services import AchievementSearchService
 
 
 class AchievementFilterSet(filters.FilterSet):
@@ -76,3 +76,29 @@ class AchievementFilterSet(filters.FilterSet):
                 ordering.append(param)
 
         return qs.order_by(*ordering)
+
+
+class CareerEventFilterSet(filters.FilterSet):
+    owned = filters.BooleanFilter(method="filter_owned")
+    type = filters.MultipleChoiceFilter(choices=CareerEvent.Type.choices)
+    is_current = filters.BooleanFilter(method="filter_is_current")
+
+    class Meta:
+        model = CareerEvent
+        fields = ["type"]
+
+    def filter_owned(self, queryset, _, value):
+        user = self.request.user
+
+        if user and user.is_authenticated:
+            if value:
+                return queryset.filter(user=user)
+            else:
+                return queryset.exclude(user=user)
+
+        return queryset
+
+    def filter_is_current(self, queryset, _, value):
+        if value:
+            return queryset.current()
+        return queryset.past()

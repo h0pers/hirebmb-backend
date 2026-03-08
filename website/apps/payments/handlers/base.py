@@ -1,0 +1,16 @@
+from typing import Protocol, runtime_checkable
+
+
+@runtime_checkable
+class EventHandler(Protocol):
+    """
+    Protocol for event handlers.
+
+    Using Protocol instead of ABC provides structural subtyping —
+    any class with a matching `handle` method satisfies this interface
+    without explicit inheritance.
+    """
+
+    def handle(self) -> None:
+        """Process the event. Raise an exception if handling fails."""
+        ...

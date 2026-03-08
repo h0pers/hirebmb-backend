@@ -1,37 +1,47 @@
-from rest_framework import status
-from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
-from rest_framework.parsers import MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
-from apps.tracker.filters import AchievementFilterSet
-from apps.tracker.models import (
-    Achievement,
-    AchievementDocument,
-    AchievementLink,
+from apps.tracker.api.v1.filters import AchievementFilterSet, CareerEventFilterSet
+from apps.tracker.api.v1.pagination import AchievementPagination
+from apps.tracker.api.v1.schema import (
+    achievement_document_schema,
+    achievement_link_schema,
+    achievement_schema,
+    analytics_overview_schema,
+    analytics_period_comparison_schema,
+    analytics_portfolio_schema,
+    analytics_skills_schema,
+    analytics_timeline_schema,
+    career_event_schema,
 )
-from apps.tracker.pagination import AchievementPagination
-from apps.tracker.serializers import (
+from apps.tracker.api.v1.serializers import (
     AchievementDocumentSerializer,
     AchievementLinkSerializer,
     AchievementSerializer,
     AdminAchievementSerializer,
-    CreateAchievementDocumentSerializer,
+    AdminCareerEventSerializer,
+    CareerEventSerializer,
     OverviewAnalyticsSerializer,
     PeriodComparisonSerializer,
     PortfolioOverviewAnalyticsSerializer,
     SkillTagAnalyticsSerializer,
     TimelineAnalyticsSerializer,
     UpdateAchievementDocumentSerializer,
-    UploadAchievementDocumentSerializer,
 )
-from apps.tracker.services.analytics_service import TrackerAnalyticService
+from apps.tracker.models import (
+    Achievement,
+    AchievementDocument,
+    AchievementLink,
+    CareerEvent,
+)
+from apps.tracker.services import TrackerAnalyticService
 
-# Create your views here.
 
-
+@achievement_schema
 class AchievementViewSet(ModelViewSet):
     filterset_class = AchievementFilterSet
     serializer_class = AchievementSerializer
@@ -51,6 +61,7 @@ class AchievementViewSet(ModelViewSet):
         return self.serializer_class
 
 
+@achievement_link_schema
 class AchievementLinkViewSet(ModelViewSet):
     serializer_class = AchievementLinkSerializer
 
@@ -72,15 +83,16 @@ class AchievementLinkViewSet(ModelViewSet):
         serializer.save(achievement=achievement)
 
 
+@achievement_document_schema
 class AchievementDocumentViewSet(ModelViewSet):
     serializer_class = AchievementDocumentSerializer
+    parser_classes = [MultiPartParser, FormParser]
 
     def get_queryset(self):
         user = self.request.user
         achievement_pk = self.kwargs["achievement_pk"]
 
         if user.is_staff:
-            # All documents available only for staff users
             return AchievementDocument.objects.filter(achievement=achievement_pk)
 
         return AchievementDocument.objects.filter(
@@ -93,31 +105,31 @@ class AchievementDocumentViewSet(ModelViewSet):
         serializer.save(achievement=achievement)
 
     def get_serializer_class(self):
-        if self.action == "create":
-            return CreateAchievementDocumentSerializer
-
-        elif self.action in ("update", "partial_update"):
+        if self.action in ("update", "partial_update"):
             return UpdateAchievementDocumentSerializer
-
         return self.serializer_class
 
-    @action(
-        detail=True,
-        methods=["put"],
-        serializer_class=UploadAchievementDocumentSerializer,
-        parser_classes=[
-            MultiPartParser,
-        ],
-    )
-    def upload(self, request, *args, **kwargs):
-        obj = self.get_object()
-        serializer = self.get_serializer(instance=obj, data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(status=status.HTTP_200_OK)
+
+@career_event_schema
+class CareerEventViewSet(ModelViewSet):
+    permission_classes = [IsAuthenticated]
+    serializer_class = CareerEventSerializer
+    filterset_class = CareerEventFilterSet
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff:
+            return CareerEvent.objects.all()
+        return user.career_events.all()
+
+    def get_serializer_class(self):
+        if self.request.user.is_staff:
+            return AdminCareerEventSerializer
+        return self.serializer_class
 
 
 class AnalyticsOverviewView(APIView):
+    @analytics_overview_schema
     def get(self, request, *args, **kwargs):
         user = request.user
         overview_data = TrackerAnalyticService.get_overview_analytics(user=user)
@@ -126,6 +138,7 @@ class AnalyticsOverviewView(APIView):
 
 
 class AnalyticsSkillsView(APIView):
+    @analytics_skills_schema
     def get(self, request, *args, **kwargs):
         user = request.user
         data = TrackerAnalyticService.get_skill_tags_analytics(user=user)
@@ -134,6 +147,7 @@ class AnalyticsSkillsView(APIView):
 
 
 class AnalyticsTimelineView(APIView):
+    @analytics_timeline_schema
     def get(self, request, *args, **kwargs):
         user = request.user
         data = TrackerAnalyticService.get_timeline_analytics(
@@ -145,6 +159,7 @@ class AnalyticsTimelineView(APIView):
 
 
 class AnalyticsPortfolioView(APIView):
+    @analytics_portfolio_schema
     def get(self, request, *args, **kwargs):
         user = request.user
         data = TrackerAnalyticService.get_portfolio_overview_analytics(
@@ -155,6 +170,7 @@ class AnalyticsPortfolioView(APIView):
 
 
 class AnalyticsPeriodComparisonView(APIView):
+    @analytics_period_comparison_schema
     def get(self, request, *args, **kwargs):
         user = request.user
         data = TrackerAnalyticService.get_period_comparison_analytics(

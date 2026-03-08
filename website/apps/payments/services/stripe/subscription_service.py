@@ -1,0 +1,151 @@
+from datetime import UTC, datetime
+
+import stripe
+from django.contrib.auth.models import Group
+from django.db import transaction
+from django.db.models import Q
+from stripe import Invoice as StripeInvoice
+from stripe import Subscription as StripeSubscription
+
+from apps.payments.exceptions import SubscriptionError
+from apps.payments.models import Price, StripeCustomer, Subscription, SubscriptionItem
+
+
+class StripeSubscriptionService:
+    @classmethod
+    def subscribe(cls, stripe_subscription: StripeSubscription) -> Subscription:
+        try:
+            subscription = Subscription.objects.get(
+                stripe_subscription_id=stripe_subscription.id
+            )
+        except Subscription.DoesNotExist:
+            subscription = Subscription(stripe_subscription_id=stripe_subscription.id)
+        cls.sync_subscription(subscription, stripe_subscription)
+        return subscription
+
+    @classmethod
+    def cancel_subscription(cls, subscription: Subscription):
+        stripe_subscription = stripe.Subscription.modify(
+            subscription.stripe_subscription_id,
+            cancel_at_period_end=True,
+        )
+        cls.sync_subscription(subscription, stripe_subscription)
+
+    @classmethod
+    def switch_subscription(cls, subscription: Subscription, price: Price):
+        item = subscription.items.first()
+        if item is None:
+            raise SubscriptionError("Subscription has no items")
+
+        stripe_subscription = stripe.Subscription.modify(
+            subscription.stripe_subscription_id,
+            expand=["latest_invoice.confirmation_secret"],
+            items=[
+                {
+                    "id": item.stripe_subscription_item_id,
+                    "price": price.stripe_price_id,
+                }
+            ],
+            proration_behavior="always_invoice",
+            payment_behavior="pending_if_incomplete",
+        )
+        cls.sync_subscription(subscription, stripe_subscription)
+
+    @staticmethod
+    def preview_subscription_switch(
+        subscription: Subscription, price: Price
+    ) -> StripeInvoice:
+        item = subscription.items.first()
+        if item is None:
+            raise SubscriptionError("Subscription has no items")
+
+        return stripe.Invoice.create_preview(
+            customer=subscription.customer.stripe_customer_id,
+            subscription=subscription.stripe_subscription_id,
+            subscription_details={
+                "items": [
+                    {
+                        "id": item.stripe_subscription_item_id,
+                        "price": price.stripe_price_id,
+                    }
+                ],
+                "proration_behavior": "always_invoice",
+            },
+        )
+
+    @classmethod
+    def renew_subscription(cls, subscription: Subscription):
+        stripe_subscription = stripe.Subscription.modify(
+            subscription.stripe_subscription_id,
+            cancel_at_period_end=False,
+        )
+        cls.sync_subscription(subscription, stripe_subscription)
+
+    @classmethod
+    @transaction.atomic
+    def sync_subscription(
+        cls, subscription: Subscription, stripe_subscription: StripeSubscription
+    ):
+        subscription.customer = StripeCustomer.objects.get(
+            stripe_customer_id=stripe_subscription.customer
+        )
+        subscription.status = stripe_subscription.status
+        subscription.cancel_at_period_end = stripe_subscription.cancel_at_period_end
+        subscription_item = stripe_subscription["items"].data[0]
+        subscription.current_period_start = cls._to_datetime(
+            subscription_item.current_period_start
+        )
+        subscription.current_period_end = cls._to_datetime(
+            subscription_item.current_period_end
+        )
+        subscription.canceled_at = cls._to_datetime(stripe_subscription.canceled_at)
+        subscription.trial_start = cls._to_datetime(stripe_subscription.trial_start)
+        subscription.trial_end = cls._to_datetime(stripe_subscription.trial_end)
+        subscription.metadata = stripe_subscription.metadata
+        subscription.save()
+
+        cls.sync_subscription_items(subscription, stripe_subscription)
+        cls.sync_user_groups_for_subscription(subscription)
+
+    @staticmethod
+    def sync_subscription_items(
+        subscription: Subscription, stripe_subscription: StripeSubscription
+    ):
+        items = stripe_subscription["items"]
+        subscription_items_ids = []
+
+        for item in items:
+            price = Price.objects.get(stripe_price_id=item.price.id)
+            SubscriptionItem.objects.update_or_create(
+                stripe_subscription_item_id=item.id,
+                defaults={
+                    "subscription": subscription,
+                    "price": price,
+                    "quantity": item.quantity,
+                },
+            )
+            subscription_items_ids.append(item.id)
+
+        SubscriptionItem.objects.filter(
+            ~Q(stripe_subscription_item_id__in=subscription_items_ids),
+            subscription=subscription,
+        ).delete()
+
+    @staticmethod
+    def sync_user_groups_for_subscription(subscription: Subscription):
+        user = subscription.customer.user
+
+        subscription_groups = Group.objects.filter(
+            price__subscription_items__subscription=subscription,
+        ).distinct()
+
+        if subscription.status == Subscription.Status.ACTIVE:
+            user.groups.add(*subscription_groups)
+        else:
+            user.groups.remove(*subscription_groups)
+
+    @staticmethod
+    def _to_datetime(timestamp: int | None) -> datetime | None:
+        if timestamp is None:
+            return None
+        return datetime.fromtimestamp(timestamp, tz=UTC)

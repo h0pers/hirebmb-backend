@@ -31,15 +31,9 @@ urlpatterns = [
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
-    path("api/auth/", include("auth_kit.urls")),
-    path(
-        "api/",
-        include(
-            [
-                path("tracker/", include("apps.tracker.urls")),
-            ]
-        ),
-    ),
+    path("payments/", include("apps.payments.urls")),
+    path("api/v1/auth/", include("auth_kit.urls")),
+    path("api/", include("website.api")),
 ]
 
 if settings.DEBUG:
