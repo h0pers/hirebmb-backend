@@ -13,6 +13,12 @@ from apps.payments.models import Price, StripeCustomer, Subscription, Subscripti
 
 class StripeSubscriptionService:
     @classmethod
+    def subscribe(cls, stripe_subscription: StripeSubscription) -> Subscription:
+        subscription = Subscription(stripe_subscription_id=stripe_subscription.id)
+        cls.sync_subscription(subscription, stripe_subscription)
+        return subscription
+
+    @classmethod
     def cancel_subscription(cls, subscription: Subscription):
         stripe_subscription = stripe.Subscription.modify(
             subscription.stripe_subscription_id,
@@ -81,11 +87,12 @@ class StripeSubscriptionService:
         )
         subscription.status = stripe_subscription.status
         subscription.cancel_at_period_end = stripe_subscription.cancel_at_period_end
+        subscription_item = stripe_subscription["items"].data[0]
         subscription.current_period_start = cls._to_datetime(
-            stripe_subscription.current_period_start
+            subscription_item.current_period_start
         )
         subscription.current_period_end = cls._to_datetime(
-            stripe_subscription.current_period_end
+            subscription_item.current_period_end
         )
         subscription.canceled_at = cls._to_datetime(stripe_subscription.canceled_at)
         subscription.trial_start = cls._to_datetime(stripe_subscription.trial_start)
@@ -100,7 +107,7 @@ class StripeSubscriptionService:
     def sync_subscription_items(
         subscription: Subscription, stripe_subscription: StripeSubscription
     ):
-        items = stripe_subscription.items.data
+        items = stripe_subscription["items"]
         subscription_items_ids = []
 
         for item in items:
