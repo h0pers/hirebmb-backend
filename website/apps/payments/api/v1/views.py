@@ -34,7 +34,6 @@ from .serializers.subscriptions import (
     PreviewSubscriptionSwitchSerializer,
     RenewSubscriptionSerializer,
     SubscriptionSerializer,
-    SubscriptionSwitchOutSerializer,
     SubscriptionSwitchSerializer,
 )
 
@@ -71,7 +70,6 @@ class CheckoutView(StripeAPIView):
                 stripe_customer=serializer.validated_data["stripe_customer"],
             )
         )
-
         out_serializer = CheckoutOutSerializer({"session_id": checkout_session.id})
         return Response(out_serializer.data)
 
@@ -110,12 +108,12 @@ class SwitchSubscriptionView(StripeAPIView):
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        stripe_subscription = StripeSubscriptionService.switch_subscription(
-            serializer.validated_data["current_subscription"],
+        subscription = serializer.validated_data["current_subscription"]
+        StripeSubscriptionService.switch_subscription(
+            subscription,
             serializer.validated_data["price_id"],
         )
-        out_serializer = SubscriptionSwitchOutSerializer(stripe_subscription)
-        return Response(out_serializer.data)
+        return Response(SubscriptionSerializer(subscription).data)
 
 
 @switch_subscription_preview_schema
@@ -131,7 +129,6 @@ class SwitchSubscriptionPreviewView(StripeAPIView):
             serializer.validated_data["current_subscription"],
             serializer.validated_data["price_id"],
         )
-        invoice["proration_lines"] = invoice["lines"]["data"]
         out_serializer = PreviewSubscriptionSwitchOutSerializer(invoice)
         return Response(out_serializer.data)
 

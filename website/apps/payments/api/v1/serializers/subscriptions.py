@@ -5,6 +5,9 @@ from rest_framework.exceptions import ValidationError
 from apps.payments.models import Price, Subscription
 from apps.payments.services.stripe.customer_service import StripeCustomerService
 
+from .price import PriceSerializer
+from .products import ProductInlineSerializer
+
 
 class BaseActiveSubscriptionSerializer(serializers.Serializer):
     """
@@ -52,29 +55,20 @@ class SubscriptionSerializer(serializers.ModelSerializer):
             "price",
         ]
 
+    def _get_first_item(self, obj):
+        return obj.items.select_related("price__product").first()
+
     def get_product(self, obj):
-        item = obj.items.select_related("price__product").first()
+        item = self._get_first_item(obj)
         if not item or not item.price or not item.price.product:
             return None
-        product = item.price.product
-        return {
-            "id": product.id,
-            "name": product.name,
-            "description": product.description,
-        }
+        return ProductInlineSerializer(item.price.product).data
 
     def get_price(self, obj):
-        item = obj.items.select_related("price").first()
+        item = self._get_first_item(obj)
         if not item or not item.price:
             return None
-        price = item.price
-        return {
-            "id": price.id,
-            "stripe_price_id": price.stripe_price_id,
-            "nickname": price.nickname,
-            "currency": price.currency,
-            "unit_amount": price.unit_amount,
-        }
+        return PriceSerializer(item.price).data
 
 
 class SubscriptionSwitchSerializer(BaseActiveSubscriptionSerializer):
@@ -96,12 +90,8 @@ class SubscriptionSwitchSerializer(BaseActiveSubscriptionSerializer):
         return attrs
 
 
-class SubscriptionSwitchOutSerializer(serializers.Serializer):
-    pass
-
-
 class ProrationLineSerializer(serializers.Serializer):
-    # type = serializers.ChoiceField(choices=("credit", "debit"))
+    # Stripe line type is e.g. "invoiceitem" - not exposed for now
     amount = serializers.IntegerField()
     description = serializers.CharField()
 
@@ -121,26 +111,21 @@ class PreviewSubscriptionSwitchOutSerializer(serializers.Serializer):
     ending_balance = serializers.IntegerField()
 
     will_charge_now = serializers.SerializerMethodField()
-    proration_lines = ProrationLineSerializer(many=True, read_only=True)
+    proration_lines = serializers.SerializerMethodField()
 
     def get_will_charge_now(self, obj):
-        """
-        True, если Stripe реально что-то спишет сейчас.
-        """
+        """True if Stripe will charge the customer immediately."""
         return (obj.get("amount_due") or 0) > 0
 
     def get_proration_lines(self, obj):
-        """
-        Собираем только праорейшен-строки из invoice["lines"]["data"].
-        """
+        """Filters only proration lines from the invoice lines data."""
         lines = (obj.get("lines") or {}).get("data", [])
-        proration_lines_raw = [
+        proration_lines = [
             line
             for line in lines
             if (line.get("subscription_item_details") or {}).get("proration")
         ]
-
-        return ProrationLineSerializer(proration_lines_raw, many=True).data
+        return ProrationLineSerializer(proration_lines, many=True).data
 
 
 class CancelSubscriptionSerializer(BaseActiveSubscriptionSerializer):

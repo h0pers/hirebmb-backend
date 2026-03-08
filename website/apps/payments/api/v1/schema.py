@@ -16,7 +16,6 @@ from .serializers.subscriptions import (
     PreviewSubscriptionSwitchSerializer,
     RenewSubscriptionSerializer,
     SubscriptionSerializer,
-    SubscriptionSwitchOutSerializer,
     SubscriptionSwitchSerializer,
 )
 
@@ -120,7 +119,7 @@ switch_subscription_schema = extend_schema_view(
         tags=_TAGS,
         request=SubscriptionSwitchSerializer,
         responses={
-            status.HTTP_200_OK: SubscriptionSwitchOutSerializer,
+            status.HTTP_200_OK: SubscriptionSerializer,
             status.HTTP_400_BAD_REQUEST: OpenApiResponse(
                 description="Already on this plan"
             ),
