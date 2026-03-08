@@ -4,7 +4,6 @@ Stripe payment configuration settings.
 
 from website.settings import env
 
-# Stripe settings
 STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY")
 STRIPE_CHECKOUT_SUCCESS_URL = env.str("STRIPE_CHECKOUT_SUCCESS_URL")
 STRIPE_CHECKOUT_CANCEL_URL = env.str("STRIPE_CHECKOUT_CANCEL_URL")
