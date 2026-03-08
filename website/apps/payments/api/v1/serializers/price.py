@@ -4,11 +4,12 @@ from apps.payments.models import Price
 
 
 class PriceSerializer(serializers.ModelSerializer):
+    price_id = serializers.CharField(source="stripe_price_id")
+
     class Meta:
         model = Price
         fields = [
-            "id",
-            "stripe_price_id",
+            "price_id",
             "nickname",
             "currency",
             "unit_amount",
