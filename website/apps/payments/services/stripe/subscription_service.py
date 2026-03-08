@@ -14,7 +14,12 @@ from apps.payments.models import Price, StripeCustomer, Subscription, Subscripti
 class StripeSubscriptionService:
     @classmethod
     def subscribe(cls, stripe_subscription: StripeSubscription) -> Subscription:
-        subscription = Subscription(stripe_subscription_id=stripe_subscription.id)
+        try:
+            subscription = Subscription.objects.get(
+                stripe_subscription_id=stripe_subscription.id
+            )
+        except Subscription.DoesNotExist:
+            subscription = Subscription(stripe_subscription_id=stripe_subscription.id)
         cls.sync_subscription(subscription, stripe_subscription)
         return subscription
 
@@ -45,7 +50,6 @@ class StripeSubscriptionService:
             payment_behavior="pending_if_incomplete",
         )
         cls.sync_subscription(subscription, stripe_subscription)
-        return stripe_subscription
 
     @staticmethod
     def preview_subscription_switch(
