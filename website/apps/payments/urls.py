@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.payments.views import webhook
+from .views import webhook
 
 app_name = "payments"
 
