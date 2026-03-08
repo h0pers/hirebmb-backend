@@ -3,7 +3,7 @@ import logging
 import stripe
 from django.conf import settings
 from django.db import transaction
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import status
 from stripe import SignatureVerificationError
@@ -32,6 +32,7 @@ def webhook(request):
         with transaction.atomic():
             handler.handle()
     except WebhookError as e:
-        return JsonResponse(e.get_full_details(), status=e.status_code)
+        logger.error("Webhook error for event %s: %s", event.type, e)
+        return HttpResponse(status=status.HTTP_200_OK)
 
     return HttpResponse(status=status.HTTP_200_OK)
