@@ -31,4 +31,4 @@ class CheckoutSerializer(serializers.Serializer):
 
 
 class CheckoutOutSerializer(serializers.Serializer):
-    session_id = serializers.CharField(max_length=255)
+    checkout_url = serializers.URLField()

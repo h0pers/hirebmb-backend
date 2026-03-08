@@ -70,7 +70,7 @@ class CheckoutView(StripeAPIView):
                 stripe_customer=serializer.validated_data["stripe_customer"],
             )
         )
-        out_serializer = CheckoutOutSerializer({"session_id": checkout_session.id})
+        out_serializer = CheckoutOutSerializer({"checkout_url": checkout_session.url})
         return Response(out_serializer.data)
 
 
