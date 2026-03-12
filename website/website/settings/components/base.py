@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "taggit",
     "django_ckeditor_5",
+    "django_vite",
     # Keep django cleanup the last in apps' order (docs recommendation)
     "django_cleanup.apps.CleanupConfig",
 ]

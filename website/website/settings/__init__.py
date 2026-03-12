@@ -37,6 +37,7 @@ components = [
     "components/celery.py",
     "components/ckeditor.py",
     "components/stripe.py",
+    "components/vite.py",
 ]
 
 # Environment-specific settings

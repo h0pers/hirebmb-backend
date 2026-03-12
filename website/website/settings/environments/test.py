@@ -41,3 +41,5 @@ LOGGING["loggers"]["django.request"] = {
     "level": "ERROR",
     "propagate": False,
 }
+
+DJANGO_VITE["default"]["dev_mode"] = DEBUG
