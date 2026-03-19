@@ -17,7 +17,7 @@ class TimestampModel(models.Model):
 class DescriptiveModel(models.Model):
     name = models.CharField(max_length=255)
     description = models.TextField(editable=False)
-    description_html = CKEditor5Field(config_name="extends")
+    description_html = CKEditor5Field(blank=True, config_name="extends")
 
     class Meta:
         abstract = True
