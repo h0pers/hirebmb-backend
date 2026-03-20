@@ -25,7 +25,10 @@ INSTALLED_APPS = [
     "django_filters",
     "allauth",  # Required for social auth
     "allauth.account",  # Required for social auth
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     "auth_kit",
+    "auth_kit.social",
     "drf_spectacular",
     "taggit",
     "django_ckeditor_5",

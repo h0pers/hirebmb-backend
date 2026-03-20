@@ -33,6 +33,7 @@ urlpatterns = [
     ),
     path("payments/", include("apps.payments.urls")),
     path("api/v1/auth/", include("auth_kit.urls")),
+    path("api/v1/auth/social/", include("auth_kit.social.urls")),
     path("api/", include("website.api")),
 ]
 
