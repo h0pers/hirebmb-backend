@@ -16,6 +16,7 @@ from .serializers.subscriptions import (
     PreviewSubscriptionSwitchSerializer,
     RenewSubscriptionSerializer,
     SubscriptionSerializer,
+    SubscriptionSwitchOutSerializer,
     SubscriptionSwitchSerializer,
 )
 
@@ -115,11 +116,15 @@ renew_subscription_schema = extend_schema_view(
 switch_subscription_schema = extend_schema_view(
     post=extend_schema(
         summary="Switch subscription plan",
-        description="Immediately switches the active subscription to a different price/plan.",
+        description=(
+            "Immediately switches the active subscription to a different price/plan. "
+            "When the new plan requires 3D Secure authentication the response includes "
+            "`client_secret`; pass it to `stripe.handleNextAction()` on the frontend."
+        ),
         tags=_TAGS,
         request=SubscriptionSwitchSerializer,
         responses={
-            status.HTTP_200_OK: SubscriptionSerializer,
+            status.HTTP_200_OK: SubscriptionSwitchOutSerializer,
             status.HTTP_400_BAD_REQUEST: OpenApiResponse(
                 description="Already on this plan"
             ),

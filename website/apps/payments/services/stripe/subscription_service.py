@@ -32,7 +32,10 @@ class StripeSubscriptionService:
         cls.sync_subscription(subscription, stripe_subscription)
 
     @classmethod
-    def switch_subscription(cls, subscription: Subscription, price: Price):
+    def switch_subscription(
+        cls, subscription: Subscription, price: Price
+    ) -> str | None:
+        """Switch to a different price and return the client_secret for 3DS if required."""
         item = subscription.items.first()
         if item is None:
             raise SubscriptionError("Subscription has no items")
@@ -50,6 +53,8 @@ class StripeSubscriptionService:
             payment_behavior="pending_if_incomplete",
         )
         cls.sync_subscription(subscription, stripe_subscription)
+        confirmation_secret = stripe_subscription.latest_invoice.confirmation_secret
+        return confirmation_secret.client_secret if confirmation_secret else None
 
     @staticmethod
     def preview_subscription_switch(

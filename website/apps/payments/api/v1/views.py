@@ -34,6 +34,7 @@ from .serializers.subscriptions import (
     PreviewSubscriptionSwitchSerializer,
     RenewSubscriptionSerializer,
     SubscriptionSerializer,
+    SubscriptionSwitchOutSerializer,
     SubscriptionSwitchSerializer,
 )
 
@@ -109,11 +110,13 @@ class SwitchSubscriptionView(StripeAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         subscription = serializer.validated_data["current_subscription"]
-        StripeSubscriptionService.switch_subscription(
+        client_secret = StripeSubscriptionService.switch_subscription(
             subscription,
             serializer.validated_data["price_id"],
         )
-        return Response(SubscriptionSerializer(subscription).data)
+        ctx = self.get_serializer_context()
+        ctx["client_secret"] = client_secret
+        return Response(SubscriptionSwitchOutSerializer(subscription, context=ctx).data)
 
 
 @switch_subscription_preview_schema

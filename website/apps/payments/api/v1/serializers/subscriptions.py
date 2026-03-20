@@ -130,6 +130,21 @@ class PreviewSubscriptionSwitchOutSerializer(serializers.Serializer):
         return ProrationLineSerializer(proration_lines, many=True).data
 
 
+class SubscriptionSwitchOutSerializer(SubscriptionSerializer):
+    client_secret = serializers.SerializerMethodField(
+        help_text=(
+            "Stripe PaymentIntent client secret. Present only when the plan switch "
+            "requires 3D Secure authentication. Pass to stripe.handleNextAction()."
+        )
+    )
+
+    class Meta(SubscriptionSerializer.Meta):
+        fields = SubscriptionSerializer.Meta.fields + ["client_secret"]
+
+    def get_client_secret(self, _obj):
+        return self.context.get("client_secret")
+
+
 class CancelSubscriptionSerializer(BaseActiveSubscriptionSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
