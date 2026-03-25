@@ -54,6 +54,7 @@ exclude = [
     "migrations",
     "node_modules",
     "static",
+    "frontend",
 ]
 
 [tool.ruff.lint]
