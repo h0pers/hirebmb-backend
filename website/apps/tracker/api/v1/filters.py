@@ -10,6 +10,10 @@ from apps.tracker.services import AchievementSearchService
 class AchievementFilterSet(filters.FilterSet):
     completion_date = filters.DateTimeFromToRangeFilter()
     search = filters.CharFilter(method="filter_search")
+    career_event = filters.NumberFilter(field_name="career_event", lookup_expr="exact")
+    career_event__isnull = filters.BooleanFilter(
+        field_name="career_event", lookup_expr="isnull"
+    )
     tags_any = filters.ModelMultipleChoiceFilter(
         field_name="tags__slug",
         to_field_name="slug",
@@ -42,6 +46,8 @@ class AchievementFilterSet(filters.FilterSet):
             "other_type_name",
             "status",
             "completion_date",
+            "career_event",
+            "career_event__isnull",
         ]
 
     def filter_owned(self, queryset, _, value):

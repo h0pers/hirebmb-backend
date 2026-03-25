@@ -92,6 +92,16 @@ achievement_schema = extend_schema_view(
                 ],
                 description="Sort order.",
             ),
+            OpenApiParameter(
+                name="career_event",
+                type=OpenApiTypes.INT,
+                description="Filter by career event ID.",
+            ),
+            OpenApiParameter(
+                name="career_event__isnull",
+                type=OpenApiTypes.BOOL,
+                description="Pass true to return only unassigned achievements (no career event).",
+            ),
         ],
     ),
     create=extend_schema(
