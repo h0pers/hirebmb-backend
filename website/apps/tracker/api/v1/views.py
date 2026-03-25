@@ -6,7 +6,6 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import ModelViewSet
 
 from apps.tracker.api.v1.filters import AchievementFilterSet, CareerEventFilterSet
-from apps.tracker.api.v1.pagination import AchievementPagination
 from apps.tracker.api.v1.schema import (
     achievement_document_schema,
     achievement_link_schema,
@@ -45,7 +44,6 @@ from apps.tracker.services import TrackerAnalyticService
 class AchievementViewSet(ModelViewSet):
     filterset_class = AchievementFilterSet
     serializer_class = AchievementSerializer
-    pagination_class = AchievementPagination
 
     def get_queryset(self):
         user = self.request.user
