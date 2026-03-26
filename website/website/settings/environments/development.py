@@ -37,6 +37,7 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Enable django-silk only in Debug mode
 INSTALLED_APPS = [
+    "daphne",
     *INSTALLED_APPS,
     "silk",
 ]
