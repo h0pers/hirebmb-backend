@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "apps.payments",
     # Third party apps
     "cachalot",
+    "adrf",
     "rest_framework",
     "django_filters",
     "allauth",  # Required for social auth
