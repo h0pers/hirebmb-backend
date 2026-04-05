@@ -34,10 +34,11 @@ class TrackerAnalyticService:
         completion_rate = float(completed) / total if total > 0 else 0.0
 
         durations: list[int] = []
-        for ach in completed_qs.only("created_at", "completion_date"):
-            if ach.completion_date:
-                delta = ach.completion_date - ach.created_at.date()
-                durations.append(delta.days)
+        for created_at, completion_date in completed_qs.values_list(
+            "created_at", "completion_date"
+        ):
+            if completion_date:
+                durations.append((completion_date - created_at.date()).days)
 
         avg_completion_time_days = mean(durations) if durations else None
         median_completion_time_days = median(durations) if durations else None
@@ -321,16 +322,15 @@ class TrackerAnalyticService:
                 return d.replace(day=1)
             return d
 
-        achievements = qs.only("created_at", "completion_date", "status")
-
-        for ach in achievements:
-            created_date = ach.created_at.date()
+        for created_at, completion_date, status in qs.values_list(
+            "created_at", "completion_date", "status"
+        ):
+            created_date = created_at.date()
             if start_date <= created_date <= end_date:
                 p = norm_to_period(created_date)
                 created_per_period[p] += 1
 
-            if ach.status == Achievement.Status.COMPLETED and ach.completion_date:
-                completion_date = ach.completion_date
+            if status == Achievement.Status.COMPLETED and completion_date:
                 if start_date <= completion_date <= end_date:
                     p = norm_to_period(completion_date)
                     completed_per_period[p] += 1
@@ -576,10 +576,11 @@ class TrackerAnalyticService:
         completion_rate = float(completed) / created if created > 0 else 0.0
 
         durations: list[int] = []
-        for ach in completed_qs.only("created_at", "completion_date"):
-            if ach.completion_date:
-                delta = ach.completion_date - ach.created_at.date()
-                durations.append(delta.days)
+        for created_at, completion_date in completed_qs.values_list(
+            "created_at", "completion_date"
+        ):
+            if completion_date:
+                durations.append((completion_date - created_at.date()).days)
 
         avg_completion_time_days = mean(durations) if durations else None
 
