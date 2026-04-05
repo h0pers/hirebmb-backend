@@ -1,9 +1,11 @@
+from rest_framework import mixins, status
+from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import GenericViewSet, ModelViewSet
 
 from apps.tracker.api.v1.filters import AchievementFilterSet, CareerEventFilterSet
 from apps.tracker.api.v1.schema import (
@@ -16,17 +18,19 @@ from apps.tracker.api.v1.schema import (
     analytics_skills_schema,
     analytics_timeline_schema,
     career_event_schema,
+    report_schema,
 )
 from apps.tracker.api.v1.serializers import (
     AchievementDocumentSerializer,
     AchievementLinkSerializer,
+    AchievementReorderSerializer,
     AchievementSerializer,
-    AdminAchievementSerializer,
-    AdminCareerEventSerializer,
     CareerEventSerializer,
     OverviewAnalyticsSerializer,
     PeriodComparisonSerializer,
     PortfolioOverviewAnalyticsSerializer,
+    ReportCreateSerializer,
+    ReportSerializer,
     SkillTagAnalyticsSerializer,
     TimelineAnalyticsSerializer,
     UpdateAchievementDocumentSerializer,
@@ -35,45 +39,59 @@ from apps.tracker.models import (
     Achievement,
     AchievementDocument,
     AchievementLink,
-    CareerEvent,
+    Report,
 )
-from apps.tracker.services import TrackerAnalyticService
+from apps.tracker.services import (
+    AchievementReorderDTO,
+    AchievementReorderService,
+    TrackerAnalyticService,
+)
+from apps.tracker.tasks import generate_report_snapshot
 
 
 @achievement_schema
 class AchievementViewSet(ModelViewSet):
     filterset_class = AchievementFilterSet
-    serializer_class = AchievementSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user
-        if user.is_staff:
-            # All achievements available only for staff users
-            return Achievement.objects.all()
         return self.request.user.tracker_achievements.all()
 
     def get_serializer_class(self):
-        user = self.request.user
-        if user.is_staff:
-            return AdminAchievementSerializer
-        return self.serializer_class
+        if self.action == "reorder":
+            return AchievementReorderSerializer
+        return AchievementSerializer
+
+    @action(detail=False, methods=["post"], url_path="reorder")
+    def reorder(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        dto = AchievementReorderDTO(
+            achievements=serializer.validated_data["ids"],
+            user=request.user,
+        )
+
+        try:
+            AchievementReorderService.reorder(dto)
+        except ValueError:
+            return Response(
+                {"detail": "Some achievements not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @achievement_link_schema
 class AchievementLinkViewSet(ModelViewSet):
     serializer_class = AchievementLinkSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user
-        achievement_pk = self.kwargs["achievement_pk"]
-
-        if user.is_staff:
-            # All links available only for staff users
-            return AchievementLink.objects.filter(achievement=achievement_pk)
-
         return AchievementLink.objects.filter(
-            achievement__user=user,
-            achievement=achievement_pk,
+            achievement__user=self.request.user,
+            achievement=self.kwargs["achievement_pk"],
         )
 
     def perform_create(self, serializer):
@@ -83,19 +101,13 @@ class AchievementLinkViewSet(ModelViewSet):
 
 @achievement_document_schema
 class AchievementDocumentViewSet(ModelViewSet):
-    serializer_class = AchievementDocumentSerializer
     parser_classes = [MultiPartParser, FormParser]
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user
-        achievement_pk = self.kwargs["achievement_pk"]
-
-        if user.is_staff:
-            return AchievementDocument.objects.filter(achievement=achievement_pk)
-
         return AchievementDocument.objects.filter(
-            achievement__user=user,
-            achievement=achievement_pk,
+            achievement__user=self.request.user,
+            achievement=self.kwargs["achievement_pk"],
         )
 
     def perform_create(self, serializer):
@@ -105,25 +117,17 @@ class AchievementDocumentViewSet(ModelViewSet):
     def get_serializer_class(self):
         if self.action in ("update", "partial_update"):
             return UpdateAchievementDocumentSerializer
-        return self.serializer_class
+        return AchievementDocumentSerializer
 
 
 @career_event_schema
 class CareerEventViewSet(ModelViewSet):
-    permission_classes = [IsAuthenticated]
     serializer_class = CareerEventSerializer
+    permission_classes = [IsAuthenticated]
     filterset_class = CareerEventFilterSet
 
     def get_queryset(self):
-        user = self.request.user
-        if user.is_staff:
-            return CareerEvent.objects.all()
-        return user.career_events.all()
-
-    def get_serializer_class(self):
-        if self.request.user.is_staff:
-            return AdminCareerEventSerializer
-        return self.serializer_class
+        return self.request.user.career_events.all()
 
 
 class AnalyticsOverviewView(APIView):
@@ -177,3 +181,26 @@ class AnalyticsPeriodComparisonView(APIView):
         )
         serializer = PeriodComparisonSerializer(data)
         return Response(serializer.data)
+
+
+@report_schema
+class ReportViewSet(
+    mixins.CreateModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.ListModelMixin,
+    mixins.DestroyModelMixin,
+    GenericViewSet,
+):
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Report.objects.filter(user=self.request.user)
+
+    def get_serializer_class(self):
+        if self.action == "create":
+            return ReportCreateSerializer
+        return ReportSerializer
+
+    def perform_create(self, serializer):
+        report = serializer.save(status=Report.Status.GENERATING)
+        generate_report_snapshot.delay(report_id=str(report.pk))

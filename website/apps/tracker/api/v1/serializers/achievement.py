@@ -1,4 +1,3 @@
-from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from taggit.serializers import TaggitSerializer, TagListSerializerField
@@ -11,8 +10,6 @@ from apps.tracker.models import (
 )
 
 from .career_event import CareerEventInlineSerializer
-
-User = get_user_model()
 
 
 class AchievementSerializer(TaggitSerializer, serializers.ModelSerializer):
@@ -88,16 +85,18 @@ class AchievementSerializer(TaggitSerializer, serializers.ModelSerializer):
             "completion_date",
             "career_event",
             "career_event_detail",
+            "order",
             "created_at",
             "updated_at",
         ]
+        read_only_fields = ["order"]
 
 
-class AdminAchievementSerializer(AchievementSerializer):
-    user = serializers.PrimaryKeyRelatedField(
-        required=False,
-        default=serializers.CurrentUserDefault(),
-        queryset=User.objects.all(),
+class AchievementReorderSerializer(serializers.Serializer):
+    ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Achievement.objects.all(),
+        allow_empty=False,
     )
 
 

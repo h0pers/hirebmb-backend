@@ -25,7 +25,6 @@ class AchievementFilterSet(filters.FilterSet):
         queryset=Tag.objects.all(),
         conjoined=True,
     )
-    owned = filters.BooleanFilter(method="filter_owned")
     status = filters.MultipleChoiceFilter(choices=Achievement.Status.choices)
     type = filters.MultipleChoiceFilter(choices=Achievement.Type.choices)
     other_type_name = filters.CharFilter(method="filter_other_type_name")
@@ -49,17 +48,6 @@ class AchievementFilterSet(filters.FilterSet):
             "career_event",
             "career_event__isnull",
         ]
-
-    def filter_owned(self, queryset, _, value):
-        user = self.request.user
-
-        if user and user.is_authenticated:
-            if value:
-                return queryset.filter(user=user)
-            else:
-                return queryset.exclude(user=user)
-
-        return queryset
 
     def filter_other_type_name(self, queryset, _, value):
         return AchievementSearchService.search_by_other_type_name(value, queryset)
@@ -85,24 +73,12 @@ class AchievementFilterSet(filters.FilterSet):
 
 
 class CareerEventFilterSet(filters.FilterSet):
-    owned = filters.BooleanFilter(method="filter_owned")
     type = filters.MultipleChoiceFilter(choices=CareerEvent.Type.choices)
     is_current = filters.BooleanFilter(method="filter_is_current")
 
     class Meta:
         model = CareerEvent
         fields = ["type"]
-
-    def filter_owned(self, queryset, _, value):
-        user = self.request.user
-
-        if user and user.is_authenticated:
-            if value:
-                return queryset.filter(user=user)
-            else:
-                return queryset.exclude(user=user)
-
-        return queryset
 
     def filter_is_current(self, queryset, _, value):
         if value:

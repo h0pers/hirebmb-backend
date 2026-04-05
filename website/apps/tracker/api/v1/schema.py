@@ -12,11 +12,14 @@ from apps.tracker.models import Achievement, CareerEvent
 from .serializers import (
     AchievementDocumentSerializer,
     AchievementLinkSerializer,
+    AchievementReorderSerializer,
     AchievementSerializer,
     CareerEventSerializer,
     OverviewAnalyticsSerializer,
     PeriodComparisonSerializer,
     PortfolioOverviewAnalyticsSerializer,
+    ReportCreateSerializer,
+    ReportSerializer,
     SkillTagAnalyticsSerializer,
     TimelineAnalyticsSerializer,
     UpdateAchievementDocumentSerializer,
@@ -39,11 +42,6 @@ achievement_schema = extend_schema_view(
                 name="search",
                 type=OpenApiTypes.STR,
                 description="Full-text search across achievement fields.",
-            ),
-            OpenApiParameter(
-                name="owned",
-                type=OpenApiTypes.BOOL,
-                description="Filter to only the current user's achievements.",
             ),
             OpenApiParameter(
                 name="status",
@@ -142,6 +140,21 @@ achievement_schema = extend_schema_view(
         responses={
             status.HTTP_204_NO_CONTENT: OpenApiResponse(description="Deleted"),
             status.HTTP_404_NOT_FOUND: _not_found,
+        },
+    ),
+    reorder=extend_schema(
+        summary="Reorder achievements",
+        description=(
+            "Accepts an ordered list of achievement IDs and persists their display order. "
+            "All IDs must belong to the authenticated user."
+        ),
+        tags=_TAGS_TRACKER,
+        request=AchievementReorderSerializer,
+        responses={
+            status.HTTP_204_NO_CONTENT: OpenApiResponse(description="Order saved"),
+            status.HTTP_404_NOT_FOUND: OpenApiResponse(
+                description="One or more achievements not found or not owned by user"
+            ),
         },
     ),
 )
@@ -266,11 +279,6 @@ career_event_schema = extend_schema_view(
                 type=OpenApiTypes.BOOL,
                 description="True returns ongoing events (no end date), False returns past events.",
             ),
-            OpenApiParameter(
-                name="owned",
-                type=OpenApiTypes.BOOL,
-                description="Filter to only the current user's events.",
-            ),
         ],
     ),
     create=extend_schema(
@@ -350,4 +358,42 @@ analytics_period_comparison_schema = extend_schema(
     description="Compares achievement stats between two time periods.",
     tags=_TAGS_ANALYTICS,
     responses={status.HTTP_200_OK: PeriodComparisonSerializer},
+)
+
+# --- Reports ---
+
+_TAGS_REPORTS = ["Reports"]
+
+report_schema = extend_schema_view(
+    list=extend_schema(
+        summary="List reports",
+        tags=_TAGS_REPORTS,
+        responses={status.HTTP_200_OK: ReportSerializer(many=True)},
+    ),
+    create=extend_schema(
+        summary="Create report",
+        description=(
+            "Creates a report and immediately enqueues snapshot generation. "
+            "The report will have status 'generating' until the background task completes."
+        ),
+        tags=_TAGS_REPORTS,
+        request=ReportCreateSerializer,
+        responses={status.HTTP_201_CREATED: ReportSerializer},
+    ),
+    retrieve=extend_schema(
+        summary="Get report",
+        tags=_TAGS_REPORTS,
+        responses={
+            status.HTTP_200_OK: ReportSerializer,
+            status.HTTP_404_NOT_FOUND: _not_found,
+        },
+    ),
+    destroy=extend_schema(
+        summary="Delete report",
+        tags=_TAGS_REPORTS,
+        responses={
+            status.HTTP_204_NO_CONTENT: OpenApiResponse(description="Deleted"),
+            status.HTTP_404_NOT_FOUND: _not_found,
+        },
+    ),
 )
