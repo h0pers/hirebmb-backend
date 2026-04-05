@@ -3,6 +3,7 @@ import { RouterLink } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 
 const props = defineProps({
   title: {
@@ -23,6 +24,7 @@ const props = defineProps({
         {{ props.title }}
       </h1>
       <div class="ml-auto flex items-center gap-2">
+        <ThemeToggle />
         <Button as-child size="sm">
           <RouterLink to="/achievements/new"> + Log Win </RouterLink>
         </Button>
