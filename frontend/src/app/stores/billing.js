@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { api } from '@/app/lib/api'
 
 export const useBillingStore = defineStore('billing', () => {
@@ -81,12 +81,15 @@ export const useBillingStore = defineStore('billing', () => {
     return await api.get(`/payments/subscription/switch/preview/?price_id=${priceId}`)
   }
 
+  const isPremium = computed(() => subscription.value?.status === 'active')
+
   return {
     subscription,
     products,
     loadingSubscription,
     loadingProducts,
     error,
+    isPremium,
     fetchSubscription,
     fetchProducts,
     startCheckout,
