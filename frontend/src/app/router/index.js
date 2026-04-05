@@ -28,6 +28,11 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: '/analytics',
+    component: () => import('@/app/views/AnalyticsView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/logout',
     component: () => import('@/app/views/auth/LogoutView.vue'),
   },
