@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "apps.authentication",
     "apps.tracker",
     "apps.payments",
+    "apps.ai",
     # Third party apps
     "cachalot",
     "adrf",
@@ -31,6 +32,7 @@ INSTALLED_APPS = [
     "auth_kit",
     "auth_kit.social",
     "drf_spectacular",
+    "ordered_model",
     "taggit",
     "django_ckeditor_5",
     "django_vite",

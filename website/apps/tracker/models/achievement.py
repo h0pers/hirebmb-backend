@@ -3,8 +3,8 @@ from django.contrib.postgres.indexes import GinIndex
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
-from django.db.models import F
 from django.utils.translation import gettext_lazy as _
+from ordered_model.models import OrderedModel
 from taggit.managers import TaggableManager
 
 from apps.core.models import DescriptiveModel, TimestampModel
@@ -14,7 +14,7 @@ def document_upload_path(instance: "AchievementDocument", filename: str) -> str:
     return f"achievements/{instance.achievement_id}/documents/{filename}"
 
 
-class Achievement(DescriptiveModel, TimestampModel):
+class Achievement(OrderedModel, DescriptiveModel, TimestampModel):
     class Status(models.TextChoices):
         DRAFT = "draft"
         IN_PROGRESS = "in_progress"
@@ -58,11 +58,10 @@ class Achievement(DescriptiveModel, TimestampModel):
         related_name="achievements",
     )
 
-    class Meta(DescriptiveModel.Meta, TimestampModel.Meta):
-        ordering = [
-            F("completion_date").desc(nulls_last=True),
-            "-created_at",
-        ]
+    order_with_respect_to = ("user", "career_event")
+
+    class Meta(OrderedModel.Meta, DescriptiveModel.Meta, TimestampModel.Meta):
+        ordering = ["order"]
         indexes = [
             *DescriptiveModel.Meta.indexes,
             GinIndex(

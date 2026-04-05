@@ -35,6 +35,7 @@ dependencies = [
     "wait-for-it>=2.3.0",
     "daphne>=4.2.1",
     "adrf>=0.1.12",
+    "django-ordered-model>=3.7.4",
 ]
 
 [tool.ruff]
