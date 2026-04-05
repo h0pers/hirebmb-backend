@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, watch, nextTick, onMounted } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import draggable from 'vuedraggable'
 import {
   IconSearch,
@@ -26,6 +26,7 @@ import SiteHeader from '@/components/SiteHeader.vue'
 import AchievementCard from '@/components/AchievementCard.vue'
 import AchievementFormSheet from '@/components/AchievementFormSheet.vue'
 import DataTable from '@/components/DataTable.vue'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,13 +35,30 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 import { useAchievementsStore } from '@/app/stores/achievements'
 import { useTimelineStore } from '@/app/stores/timeline'
+import { useAnalyticsStore } from '@/app/stores/analytics'
 import { fmtDate, fmtDuration } from '@/app/lib/date.js'
 import { EVENT_TYPES, EVENT_TYPE_ENTRIES } from '@/app/lib/eventTypes.js'
 
 const store = useAchievementsStore()
 const timeline = useTimelineStore()
+const analytics = useAnalyticsStore()
 
-onMounted(() => Promise.all([store.fetchAll(), timeline.fetchAll()]))
+const sectionsReady = ref(false)
+
+function currentFilters() {
+  return { search: search.value, type: typeFilter.value, status: statusFilter.value }
+}
+
+async function loadSections(filters = {}) {
+  const keys = ['unassigned', ...timeline.events.map((e) => String(e.id))]
+  await Promise.all(keys.map((key) => store.fetchSection(key, filters)))
+  sectionsReady.value = true
+}
+
+onMounted(async () => {
+  await Promise.all([timeline.fetchAll(), analytics.fetchOverview()])
+  await loadSections()
+})
 
 // ─── Filters & sort ───────────────────────────────────────────────────────────
 
@@ -65,6 +83,11 @@ const statusFilter = ref('All')
 const sortBy = ref('newest')
 const mobileFiltersOpen = ref(false)
 const viewMode = ref('grouped')
+
+// Flat views (feed/table/horizontal) load all achievements on first switch
+watch(viewMode, (mode) => {
+  if (mode !== 'grouped') store.fetchAll()
+})
 
 const typeOptions = [
   { value: 'All', label: 'All' },
@@ -92,24 +115,24 @@ const filteredAchievements = computed(() => {
   return result
 })
 
-// ─── Summary stats ────────────────────────────────────────────────────────────
+// ─── Summary stats (from analytics overview) ──────────────────────────────────
 
-const stats = computed(() =>
-  store.items.reduce(
-    (acc, a) => {
-      acc.total++
-      if (a.status === 'completed') acc.completed++
-      if (a.status === 'draft') acc.draft++
-      if (a.status === 'in_progress') acc.in_progress++
-      return acc
-    },
-    { total: 0, completed: 0, draft: 0, in_progress: 0 },
-  ),
-)
+const stats = computed(() => ({
+  total: analytics.overview?.total_achievements ?? 0,
+  completed: analytics.overview?.completed_achievements ?? 0,
+  in_progress: analytics.overview?.in_progress_achievements ?? 0,
+  draft: analytics.overview?.draft_achievements ?? 0,
+}))
 
 // ─── Drag-and-drop ────────────────────────────────────────────────────────────
 
-const sections = reactive({}) // keyed by String(eventId) | 'unassigned'
+const collapsedSections = reactive(new Set())
+
+function toggleCollapse(key) {
+  if (collapsedSections.has(key)) collapsedSections.delete(key)
+  else collapsedSections.add(key)
+}
+
 const isDragging = ref(false)
 const dragOverKey = ref(null)
 const saving = ref(false)
@@ -120,44 +143,38 @@ const dragOverLabel = computed(() => {
   return timeline.events.find((e) => String(e.id) === dragOverKey.value)?.title ?? null
 })
 
-function buildSections(achievements) {
-  const next = {}
-  for (const a of achievements) {
-    const key = a.career_event_detail?.id != null ? String(a.career_event_detail.id) : 'unassigned'
-    ;(next[key] ??= []).push(a)
-  }
-  for (const [key, items] of Object.entries(next)) {
-    if (!sections[key]) sections[key] = items
-    else sections[key].splice(0, Infinity, ...items)
-  }
-  for (const key of Object.keys(sections)) {
-    if (!(key in next)) delete sections[key]
-  }
-}
-
-watch(
-  filteredAchievements,
-  (v) => {
-    if (!saving.value) buildSections(v)
-  },
-  { immediate: true },
-)
-
 function sectionKey(id) {
   return id == null ? 'unassigned' : String(id)
 }
+
 function sectionList(id) {
-  const k = sectionKey(id)
-  return (sections[k] ??= [])
+  const key = sectionKey(id)
+  return store.sectionState[key]?.items ?? []
 }
 
-const PAGE_SIZE = 2
-const expandedSections = reactive(new Set())
+// ─── Load more / IntersectionObserver ────────────────────────────────────────
 
-function toggleSection(key) {
-  if (expandedSections.has(key)) expandedSections.delete(key)
-  else expandedSections.add(key)
+const sentinelObservers = new Map()
+
+function registerSentinel(el, key) {
+  sentinelObservers.get(key)?.disconnect()
+  sentinelObservers.delete(key)
+  if (!el) return
+  const obs = new IntersectionObserver(
+    ([entry]) => { if (entry.isIntersecting) store.loadMoreSection(key, currentFilters()) },
+    { rootMargin: '120px' },
+  )
+  obs.observe(el)
+  sentinelObservers.set(key, obs)
 }
+
+onUnmounted(() => sentinelObservers.forEach((obs) => obs.disconnect()))
+
+// Re-fetch all sections when filters change
+watch([search, typeFilter, statusFilter], () => {
+  sectionsReady.value = false
+  loadSections(currentFilters())
+})
 
 const hasActiveFilters = computed(
   () => search.value.trim() !== '' || typeFilter.value !== 'All' || statusFilter.value !== 'All',
@@ -181,28 +198,34 @@ function onDragMove(evt) {
   return true
 }
 
-async function onSectionChange(targetId, { added }) {
-  if (!added) return
-  const careerEventId = targetId == null ? null : Number(targetId)
+async function onSectionChange(targetId, { added, moved }) {
+  const key = sectionKey(targetId)
   saving.value = true
   try {
-    await store.update(added.element.id, { career_event: careerEventId })
+    if (added) {
+      const careerEventId = targetId == null ? null : Number(targetId)
+      await store.update(added.element.id, { career_event: careerEventId })
+    }
+    if (added || moved) {
+      const ids = sectionList(targetId).map((a) => a.id)
+      await store.reorder(key, ids)
+    }
   } catch {
-    await store.fetchAll()
+    await loadSections(currentFilters())
   } finally {
     saving.value = false
-    buildSections(filteredAchievements.value)
   }
 }
 
 const dndOptions = {
   group: { name: 'wins', pull: true, put: true },
-  sort: false,
-  animation: 200,
-  delay: 150,
-  delayOnTouchOnly: false,
-  forceFallback: true,
-  emptyInsertThreshold: 40,
+  sort: true,
+  animation: 150,
+  delay: 200,
+  delayOnTouchOnly: true,
+
+  forceFallback: false,
+  emptyInsertThreshold: 50,
   ghostClass: 'dnd-ghost',
   chosenClass: 'dnd-chosen',
   dragClass: 'dnd-drag',
@@ -408,17 +431,17 @@ async function handleDelete(id) {
           </div>
 
           <!-- Loading -->
-          <div v-if="store.loading || timeline.loading" class="flex-1 flex items-center justify-center">
+          <div v-if="timeline.loading || !sectionsReady" class="flex-1 flex items-center justify-center">
             <IconLoader2 class="size-6 animate-spin text-muted-foreground" />
           </div>
 
           <template v-else>
             <!-- ── Grouped (default) ──────────────────────────────── -->
-            <div v-if="viewMode === 'grouped'" class="flex-1 overflow-y-auto">
+            <ScrollArea v-if="viewMode === 'grouped'" class="flex-1 min-h-0">
               <div class="max-w-2xl mx-auto px-4 pb-8 pt-5 flex flex-col gap-8">
                 <!-- Full empty state -->
                 <div
-                  v-if="timeline.events.length === 0 && store.items.length === 0 && !newEventDraft"
+                  v-if="timeline.events.length === 0 && stats.total === 0 && !newEventDraft"
                   class="flex flex-col items-center justify-center gap-4 py-24 text-muted-foreground"
                 >
                   <IconTrophy class="size-12 opacity-20" />
@@ -539,13 +562,24 @@ async function handleDelete(id) {
                 <div
                   v-for="event in visibleEvents"
                   :key="event.id"
-                  class="flex flex-col gap-3 rounded-xl transition-colors duration-150 p-1 -m-1"
+                  class="relative flex flex-col rounded-xl border border-border/50 bg-secondary/10 overflow-hidden transition-all duration-200"
                   :class="
-                    isDragging && dragOverKey === sectionKey(event.id) ? 'bg-primary/[0.04] ring-1 ring-primary/20' : ''
+                    isDragging && dragOverKey === sectionKey(event.id)
+                      ? '!border-primary/40 bg-primary/[0.06] ring-2 ring-primary/20 shadow-lg shadow-primary/5'
+                      : ''
                   "
                 >
+                  <!-- Left accent bar -->
+                  <div
+                    class="absolute left-0 inset-y-0 w-[3px] transition-opacity duration-200"
+                    :class="[
+                      EVENT_TYPES[event.type]?.dot ?? 'bg-gray-400',
+                      collapsedSections.has(sectionKey(event.id)) ? 'opacity-40' : 'opacity-100',
+                    ]"
+                  />
+
                   <!-- Section header -->
-                  <div class="flex items-start gap-3 group/row">
+                  <div class="flex items-start gap-3 group/row px-4 pt-4 pb-3">
                     <!-- Type icon - click to change -->
                     <DropdownMenu>
                       <DropdownMenuTrigger as-child>
@@ -681,75 +715,98 @@ async function handleDelete(id) {
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
+                      <button
+                        class="h-7 px-2 rounded-md flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                        @click="toggleCollapse(sectionKey(event.id))"
+                      >
+                        <IconChevronLeft
+                          class="size-3.5 transition-transform duration-200"
+                          :class="collapsedSections.has(sectionKey(event.id)) ? '-rotate-90' : 'rotate-90'"
+                        />
+                        {{ collapsedSections.has(sectionKey(event.id)) ? 'Show' : 'Hide' }}
+                      </button>
                     </div>
                   </div>
 
-                  <!-- Droppable achievement list -->
-                  <div class="pl-11">
-                    <draggable
-                      :list="sectionList(event.id)"
-                      item-key="id"
-                      v-bind="dndOptions"
-                      :move="onDragMove"
-                      :data-section-id="sectionKey(event.id)"
-                      class="flex flex-col gap-3 rounded-lg transition-all duration-150"
-                      :class="isDragging && dragOverKey === sectionKey(event.id) ? 'min-h-20' : 'min-h-10'"
-                      @start="onDragStart"
-                      @end="onDragEnd"
-                      @change="onSectionChange(event.id, $event)"
-                    >
-                      <template #item="{ element, index }">
-                        <AchievementCard
-                          v-if="expandedSections.has(sectionKey(event.id)) || index < PAGE_SIZE"
-                          :achievement="element"
-                          @edit="openEdit"
-                          @duplicate="handleDuplicate"
-                          @delete="handleDelete"
-                        />
-                      </template>
-                    </draggable>
+                  <!-- Droppable achievement list (CSS Grid collapse) -->
+                  <div
+                    class="grid transition-[grid-template-rows] duration-300 ease-in-out"
+                    :style="{ gridTemplateRows: collapsedSections.has(sectionKey(event.id)) ? '0fr' : '1fr' }"
+                  >
+                    <div class="overflow-hidden min-h-0">
+                      <div class="border-t border-border/40" />
+                      <div class="px-4 py-3">
+                        <draggable
+                          :list="sectionList(event.id)"
+                          item-key="id"
+                          v-bind="dndOptions"
+                          :move="onDragMove"
+                          :data-section-id="sectionKey(event.id)"
+                          class="flex flex-col gap-3 rounded-lg transition-all duration-150"
+                          :class="isDragging && dragOverKey === sectionKey(event.id) ? 'min-h-20' : sectionList(event.id).length ? 'min-h-10' : ''"
+                          @start="onDragStart"
+                          @end="onDragEnd"
+                          @change="onSectionChange(event.id, $event)"
+                        >
+                          <template #item="{ element }">
+                            <AchievementCard
+                              :achievement="element"
+                              variant="nested"
+                              @edit="openEdit"
+                              @duplicate="handleDuplicate"
+                              @delete="handleDelete"
+                            />
+                          </template>
+                        </draggable>
 
-                    <!-- Show more / less -->
-                    <div v-if="sectionList(event.id).length > PAGE_SIZE" class="mt-2">
-                      <button
-                        class="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors flex items-center gap-1.5 py-1"
-                        @click="toggleSection(sectionKey(event.id))"
-                      >
-                        <template v-if="expandedSections.has(sectionKey(event.id))">
-                          <IconChevronLeft class="size-3.5 rotate-90" /> Show less
-                        </template>
-                        <template v-else>
-                          <IconChevronLeft class="size-3.5 -rotate-90" />
-                          {{ sectionList(event.id).length - PAGE_SIZE }} more win{{
-                            sectionList(event.id).length - PAGE_SIZE === 1 ? '' : 's'
-                          }}
-                        </template>
-                      </button>
-                    </div>
+                        <!-- Load-more sentinel (only when items exist and more are available) -->
+                        <div
+                          v-if="sectionList(event.id).length && store.sectionState[sectionKey(event.id)]?.hasMore"
+                          :ref="(el) => registerSentinel(el, sectionKey(event.id))"
+                          class="h-6 flex items-center mt-1"
+                        >
+                          <IconLoader2
+                            v-if="store.sectionState[sectionKey(event.id)]?.loading"
+                            class="size-3.5 animate-spin text-muted-foreground/40"
+                          />
+                        </div>
 
-                    <!-- Empty section placeholder -->
-                    <div
-                      v-if="!sectionList(event.id).length && !hasActiveFilters && !isDragging"
-                      class="flex items-center justify-between py-2.5 px-3 rounded-lg border border-dashed border-border/60 text-sm text-muted-foreground/60"
-                    >
-                      <span>No wins logged for this role yet.</span>
-                      <button
-                        class="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-                        @click="openNew(event.id)"
-                      >
-                        <IconPlus class="size-3.5" /> Log one
-                      </button>
+                        <!-- Empty section placeholder -->
+                        <div
+                          v-if="!sectionList(event.id).length && !hasActiveFilters && !isDragging"
+                          class="flex items-center justify-between py-2.5 px-3 rounded-lg border border-dashed border-border/60 text-sm text-muted-foreground/60"
+                        >
+                          <span>No wins logged for this role yet.</span>
+                          <button
+                            class="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                            @click="openNew(event.id)"
+                          >
+                            <IconPlus class="size-3.5" /> Log one
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <!-- Unassigned section -->
+                <!-- Unassigned section (card style matching career events) -->
                 <div
                   v-if="showUnassigned"
-                  class="flex flex-col gap-3 rounded-xl transition-colors duration-150 p-1 -m-1"
-                  :class="isDragging && dragOverKey === 'unassigned' ? 'bg-primary/[0.04] ring-1 ring-primary/20' : ''"
+                  class="relative flex flex-col rounded-xl border border-border/50 bg-secondary/10 overflow-hidden transition-all duration-200"
+                  :class="
+                    isDragging && dragOverKey === 'unassigned'
+                      ? '!border-primary/40 bg-primary/[0.06] ring-2 ring-primary/20 shadow-lg shadow-primary/5'
+                      : ''
+                  "
                 >
-                  <div class="flex items-center gap-3">
+                  <!-- Left accent bar (gray for unassigned) -->
+                  <div
+                    class="absolute left-0 inset-y-0 w-[3px] bg-gray-400 transition-opacity duration-200"
+                    :class="collapsedSections.has('unassigned') ? 'opacity-40' : 'opacity-100'"
+                  />
+
+                  <!-- Header -->
+                  <div class="flex items-center gap-3 px-4 pt-4 pb-3">
                     <div
                       class="size-8 rounded-lg border border-dashed border-border/60 flex items-center justify-center shrink-0"
                     >
@@ -762,56 +819,69 @@ async function handleDelete(id) {
                     <Button size="sm" variant="ghost" class="h-7 px-2 text-xs gap-1 shrink-0" @click="openNew(null)">
                       <IconPlus class="size-3.5" /> Log win
                     </Button>
+                    <button
+                      class="h-7 px-2 rounded-md flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                      @click="toggleCollapse('unassigned')"
+                    >
+                      <IconChevronLeft
+                        class="size-3.5 transition-transform duration-200"
+                        :class="collapsedSections.has('unassigned') ? '-rotate-90' : 'rotate-90'"
+                      />
+                      {{ collapsedSections.has('unassigned') ? 'Show' : 'Hide' }}
+                    </button>
                   </div>
 
-                  <div class="pl-11">
-                    <draggable
-                      :list="sectionList(null)"
-                      item-key="id"
-                      v-bind="dndOptions"
-                      :move="onDragMove"
-                      data-section-id="unassigned"
-                      class="flex flex-col gap-3 rounded-lg transition-all duration-150"
-                      :class="isDragging && dragOverKey === 'unassigned' ? 'min-h-20' : 'min-h-10'"
-                      @start="onDragStart"
-                      @end="onDragEnd"
-                      @change="onSectionChange(null, $event)"
-                    >
-                      <template #item="{ element, index }">
-                        <AchievementCard
-                          v-if="expandedSections.has('unassigned') || index < PAGE_SIZE"
-                          :achievement="element"
-                          @edit="openEdit"
-                          @duplicate="handleDuplicate"
-                          @delete="handleDelete"
-                        />
-                      </template>
-                    </draggable>
+                  <!-- Content (CSS Grid collapse) -->
+                  <div
+                    class="grid transition-[grid-template-rows] duration-300 ease-in-out"
+                    :style="{ gridTemplateRows: collapsedSections.has('unassigned') ? '0fr' : '1fr' }"
+                  >
+                    <div class="overflow-hidden min-h-0">
+                      <div class="border-t border-border/40" />
+                      <div class="px-4 py-3">
+                        <draggable
+                          :list="sectionList(null)"
+                          item-key="id"
+                          v-bind="dndOptions"
+                          :move="onDragMove"
+                          data-section-id="unassigned"
+                          class="flex flex-col gap-3 rounded-lg transition-all duration-150"
+                          :class="isDragging && dragOverKey === 'unassigned' ? 'min-h-20' : 'min-h-10'"
+                          @start="onDragStart"
+                          @end="onDragEnd"
+                          @change="onSectionChange(null, $event)"
+                        >
+                          <template #item="{ element }">
+                            <AchievementCard
+                              :achievement="element"
+                              variant="nested"
+                              @edit="openEdit"
+                              @duplicate="handleDuplicate"
+                              @delete="handleDelete"
+                            />
+                          </template>
+                        </draggable>
 
-                    <!-- Show more / less -->
-                    <div v-if="sectionList(null).length > PAGE_SIZE" class="mt-2">
-                      <button
-                        class="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors flex items-center gap-1.5 py-1"
-                        @click="toggleSection('unassigned')"
-                      >
-                        <template v-if="expandedSections.has('unassigned')">
-                          <IconChevronLeft class="size-3.5 rotate-90" /> Show less
-                        </template>
-                        <template v-else>
-                          <IconChevronLeft class="size-3.5 -rotate-90" />
-                          {{ sectionList(null).length - PAGE_SIZE }} more win{{
-                            sectionList(null).length - PAGE_SIZE === 1 ? '' : 's'
-                          }}
-                        </template>
-                      </button>
+                        <!-- Load-more sentinel -->
+                        <div
+                          v-if="sectionList(null).length && store.sectionState['unassigned']?.hasMore"
+                          :ref="(el) => registerSentinel(el, 'unassigned')"
+                          class="h-6 flex items-center mt-1"
+                        >
+                          <IconLoader2
+                            v-if="store.sectionState['unassigned']?.loading"
+                            class="size-3.5 animate-spin text-muted-foreground/40"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </ScrollArea>
 
             <!-- ── Flat feed ───────────────────────────────────────── -->
-            <div v-else-if="viewMode === 'feed'" class="flex-1 overflow-y-auto">
+            <ScrollArea v-else-if="viewMode === 'feed'" class="flex-1 min-h-0">
               <div class="max-w-2xl mx-auto px-4 pb-6 pt-4 flex flex-col gap-6">
                 <AchievementCard
                   v-for="item in filteredAchievements"
@@ -832,7 +902,7 @@ async function handleDelete(id) {
                   </Button>
                 </div>
               </div>
-            </div>
+            </ScrollArea>
 
             <!-- ── Carousel ────────────────────────────────────────── -->
             <div v-else-if="viewMode === 'horizontal'" class="flex-1 flex flex-col overflow-hidden">
@@ -851,7 +921,7 @@ async function handleDelete(id) {
                 >
                   <IconChevronLeft class="size-5" />
                 </button>
-                <div class="flex-1 min-w-0 overflow-y-auto max-h-full py-2">
+                <ScrollArea class="flex-1 min-w-0 max-h-full py-2">
                   <AchievementCard
                     v-if="currentCard"
                     :achievement="currentCard"
@@ -863,7 +933,7 @@ async function handleDelete(id) {
                     <IconTrophy class="size-12 opacity-30" />
                     <p class="text-sm">No achievements match your filters</p>
                   </div>
-                </div>
+                </ScrollArea>
                 <button
                   class="shrink-0 size-9 flex items-center justify-center rounded-full border border-border transition-colors hover:bg-secondary disabled:opacity-25 disabled:cursor-not-allowed"
                   :disabled="!canGoFuture"
@@ -888,9 +958,9 @@ async function handleDelete(id) {
             </div>
 
             <!-- ── Table ──────────────────────────────────────────── -->
-            <div v-else class="flex-1 overflow-y-auto py-4">
+            <ScrollArea v-else class="flex-1 min-h-0 py-4">
               <DataTable />
-            </div>
+            </ScrollArea>
           </template>
         </div>
 
@@ -908,7 +978,8 @@ async function handleDelete(id) {
             </div>
             <Button size="sm" class="w-full gap-1.5" @click="openNew()"> <IconPlus class="size-4" /> Log win </Button>
           </div>
-          <div class="p-4 flex flex-col gap-4 flex-1 overflow-y-auto">
+          <ScrollArea class="flex-1 min-h-0">
+          <div class="p-4 flex flex-col gap-4">
             <div class="relative">
               <IconSearch
                 class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
@@ -963,6 +1034,7 @@ async function handleDelete(id) {
               </Select>
             </div>
           </div>
+          </ScrollArea>
           <div class="p-4 border-t border-border mt-auto">
             <Button variant="outline" size="sm" class="w-full gap-2">
               <IconDownload class="size-4" /> Export PDF
@@ -999,7 +1071,8 @@ async function handleDelete(id) {
             <IconPlus class="size-4" /> Log win
           </Button>
         </div>
-        <div class="p-4 flex flex-col gap-4 flex-1 overflow-y-auto">
+        <ScrollArea class="flex-1 min-h-0">
+        <div class="p-4 flex flex-col gap-4">
           <div class="relative">
             <IconSearch
               class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
@@ -1054,6 +1127,7 @@ async function handleDelete(id) {
             >
           </div>
         </div>
+        </ScrollArea>
         <div class="p-4 border-t border-border mt-auto">
           <Button variant="outline" size="sm" class="w-full gap-2"><IconDownload class="size-4" /> Export PDF</Button>
         </div>
