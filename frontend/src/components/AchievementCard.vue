@@ -13,7 +13,10 @@ import { Button } from '@/components/ui/button'
 
 const props = defineProps({
   achievement: { type: Object, required: true },
+  variant: { type: String, default: 'default' }, // 'default' | 'nested'
 })
+
+const isNested = computed(() => props.variant === 'nested')
 
 const emit = defineEmits(['edit', 'delete', 'duplicate'])
 
@@ -72,20 +75,29 @@ const formattedDate = computed(() => {
 
 <template>
   <div
-    class="relative bg-secondary/60 border border-white/[0.08] rounded-xl shadow-sm hover:shadow-md hover:border-white/[0.14] transition-all duration-200 max-w-2xl w-full overflow-hidden group/card cursor-grab active:cursor-grabbing"
+    class="relative max-w-2xl w-full overflow-hidden group/card cursor-grab active:cursor-grabbing transition-all duration-200"
+    :class="
+      isNested
+        ? 'bg-secondary/30 rounded-lg border border-white/[0.05] hover:bg-secondary/50 hover:border-white/[0.1]'
+        : 'bg-secondary/60 border border-white/[0.08] rounded-xl shadow-sm hover:shadow-md hover:border-white/[0.14]'
+    "
   >
-    <!-- Left accent border -->
-    <div class="absolute left-0 top-0 bottom-0 w-[3px]" :style="{ background: accent }" />
+    <!-- Left accent border (standalone only) -->
+    <div v-if="!isNested" class="absolute left-0 top-0 bottom-0 w-[3px]" :style="{ background: accent }" />
 
-    <!-- Drag grip — right edge, vertically centered, always visible -->
+    <!-- Drag grip indicator — right edge, always visible -->
     <div
-      class="absolute right-2 top-1/2 -translate-y-1/2 opacity-20 group-hover/card:opacity-50 transition-opacity pointer-events-none select-none text-muted-foreground"
+      class="absolute right-2 top-1/2 -translate-y-1/2 opacity-30 group-hover/card:opacity-70 transition-opacity pointer-events-none select-none text-muted-foreground"
     >
-      <IconGripVertical class="size-3.5" />
+      <IconGripVertical class="size-4" />
     </div>
 
     <!-- Clickable main content -->
-    <div class="pl-5 pr-5 pt-4 pb-4 cursor-pointer" @click="emit('edit', achievement)">
+    <div
+      class="cursor-grab active:cursor-grabbing"
+      :class="isNested ? 'pl-3.5 pr-3.5 pt-3 pb-3' : 'pl-5 pr-5 pt-4 pb-4'"
+      @click="emit('edit', achievement)"
+    >
       <!-- Meta row: type · date · status -->
       <div class="flex items-center gap-2 mb-3">
         <span class="inline-flex items-center gap-1.5 text-xs font-medium" :class="textColor">
@@ -111,7 +123,10 @@ const formattedDate = computed(() => {
       </div>
 
       <!-- Title -->
-      <h2 class="text-lg font-semibold tracking-tight leading-snug mb-3">
+      <h2
+        class="font-semibold tracking-tight leading-snug"
+        :class="isNested ? 'text-sm mb-2' : 'text-lg mb-3'"
+      >
         {{ achievement.name }}
       </h2>
 
@@ -133,7 +148,11 @@ const formattedDate = computed(() => {
     </div>
 
     <!-- Actions footer (hidden during drag via data-dnd-hide) -->
-    <div data-dnd-hide class="flex items-center gap-0.5 px-4 py-2 border-t border-white/[0.06]">
+    <div
+      data-dnd-hide
+      class="flex items-center gap-0.5 border-t"
+      :class="isNested ? 'px-3 py-1.5 border-white/[0.04]' : 'px-4 py-2 border-white/[0.06]'"
+    >
       <Button
         variant="ghost"
         size="sm"
