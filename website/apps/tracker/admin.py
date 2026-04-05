@@ -4,7 +4,7 @@ from apps.tracker.models import (
     Achievement,
     AchievementDocument,
     AchievementLink,
-    AnalyticsReport,
+    Report,
 )
 
 
@@ -31,6 +31,15 @@ class AchievementAdmin(admin.ModelAdmin):
     inlines = (AchievementLinkInline, AchievementDocumentInline)
 
 
-@admin.register(AnalyticsReport)
-class AnalyticsReportAdmin(admin.ModelAdmin):
-    pass
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    list_display = (
+        "title",
+        "user",
+        "status",
+        "period_start",
+        "period_end",
+        "created_at",
+    )
+    list_filter = ("status",)
+    readonly_fields = ("id", "snapshot", "created_at", "updated_at")
