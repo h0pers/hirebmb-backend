@@ -30,4 +30,12 @@ export const api = {
   put: (path, body) => request(path, { method: 'PUT', body: JSON.stringify(body) }),
   patch: (path, body) => request(path, { method: 'PATCH', body: JSON.stringify(body) }),
   delete: (path) => request(path, { method: 'DELETE' }),
+  sse: (path) => new EventSource(`${BASE_URL}${path}`),
+}
+
+export const SSE = {
+  META: 'meta',
+  CHUNK: 'chunk',
+  ERROR: 'error',
+  DONE: 'done',
 }
