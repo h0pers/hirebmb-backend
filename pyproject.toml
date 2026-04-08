@@ -7,7 +7,6 @@ dependencies = [
     "coverage>=7.13.1",
     "django>=5.2.9",
     "django-cachalot>=2.8.0",
-    "django-ckeditor-5>=0.2.18",
     "django-cleanup>=9.0.0",
     "django-environ>=0.13.0",
     "django-filter>=25.2",
@@ -36,6 +35,7 @@ dependencies = [
     "daphne>=4.2.1",
     "adrf>=0.1.12",
     "django-ordered-model>=3.7.4",
+    "weasyprint>=68.1",
 ]
 
 [tool.ruff]

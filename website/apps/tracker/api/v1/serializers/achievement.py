@@ -75,7 +75,6 @@ class AchievementSerializer(TaggitSerializer, serializers.ModelSerializer):
             "user",
             "name",
             "description",
-            "description_html",
             "status",
             "status_label",
             "type",

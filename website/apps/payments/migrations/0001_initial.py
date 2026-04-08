@@ -3,7 +3,6 @@
 import django.contrib.postgres.indexes
 import django.contrib.postgres.search
 import django.db.models.deletion
-import django_ckeditor_5.fields
 from django.conf import settings
 from django.db import migrations, models
 
@@ -26,7 +25,7 @@ class Migration(migrations.Migration):
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('name', models.CharField(max_length=255)),
                 ('description', models.TextField(editable=False)),
-                ('description_html', django_ckeditor_5.fields.CKEditor5Field()),
+                ('description_html', models.TextField()),
                 ('stripe_product_id', models.CharField(db_index=True, help_text='Stripe product identifier', max_length=255, unique=True)),
                 ('is_active', models.BooleanField(default=True)),
                 ('sort_order', models.PositiveIntegerField(default=0)),

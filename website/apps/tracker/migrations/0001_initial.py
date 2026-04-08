@@ -5,7 +5,6 @@ import django.contrib.postgres.indexes
 import django.contrib.postgres.search
 import django.core.validators
 import django.db.models.deletion
-import django_ckeditor_5.fields
 import taggit.managers
 import uuid
 from django.conf import settings
@@ -30,7 +29,7 @@ class Migration(migrations.Migration):
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('name', models.CharField(max_length=255)),
                 ('description', models.TextField(editable=False)),
-                ('description_html', django_ckeditor_5.fields.CKEditor5Field()),
+                ('description_html', models.TextField()),
                 ('status', models.CharField(choices=[('draft', 'Draft'), ('in_progress', 'In Progress'), ('completed', 'Completed')], max_length=20)),
                 ('type', models.CharField(choices=[('skill', 'Skill'), ('project', 'Project'), ('cert', 'Certification'), ('event', 'Community & Events'), ('milestone', 'Milestone'), ('other', 'Other')], max_length=20)),
                 ('other_type_name', models.CharField(blank=True, max_length=255)),

@@ -35,7 +35,6 @@ components = [
     "components/auth.py",
     "components/rest_framework.py",
     "components/celery.py",
-    "components/ckeditor.py",
     "components/stripe.py",
     "components/vite.py",
 ]
