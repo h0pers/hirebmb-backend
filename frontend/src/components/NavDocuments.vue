@@ -23,7 +23,7 @@ defineProps<{
 
 <template>
   <SidebarGroup class="group-data-[collapsible=icon]:hidden">
-    <SidebarGroupLabel>Tools</SidebarGroupLabel>
+    <SidebarGroupLabel>AI Chat</SidebarGroupLabel>
     <SidebarMenu>
       <SidebarMenuItem v-for="item in items" :key="item.name">
         <SidebarMenuButton as-child>

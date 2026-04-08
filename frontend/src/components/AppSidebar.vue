@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { IconBolt, IconSparkles, IconChartBar, IconFileDescription, IconTrophy } from '@tabler/icons-vue'
+import { IconSparkles, IconChartBar, IconFileDescription, IconTrophy } from '@tabler/icons-vue'
 
 import NavDocuments from '@/components/NavDocuments.vue'
 import NavMain from '@/components/NavMain.vue'
@@ -35,23 +35,18 @@ const navMain = [
     url: '/analytics',
     icon: IconChartBar,
   },
+  {
+    title: 'Reports',
+    url: '/reports',
+    icon: IconFileDescription,
+  },
 ]
 
 const documents = [
   {
-    name: 'AI Promotion Writer',
+    name: 'New Chat',
     url: '/promote',
     icon: IconSparkles,
-  },
-  {
-    name: 'Reports',
-    url: '/reports',
-    icon: IconFileDescription,
-  },
-  {
-    name: 'Export',
-    url: '/export',
-    icon: IconBolt,
   },
 ]
 </script>

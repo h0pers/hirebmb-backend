@@ -19,6 +19,7 @@ import { VisArea, VisAxis, VisLine, VisXYContainer } from '@unovis/vue'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -141,7 +142,7 @@ const portfolioByType = computed(() =>
 <template>
   <SidebarProvider>
     <AppSidebar />
-    <SidebarInset>
+    <SidebarInset class="flex flex-col h-svh overflow-hidden">
       <SiteHeader title="Analytics" />
 
       <!-- Loading state -->
@@ -159,7 +160,8 @@ const portfolioByType = computed(() =>
       </div>
 
       <!-- Main content -->
-      <div v-else class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+      <ScrollArea v-else class="flex-1 min-h-0">
+      <div class="flex flex-col gap-6 p-4 md:p-6">
 
         <!-- Row 1: Stat cards (6) -->
         <div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
@@ -827,6 +829,7 @@ const portfolioByType = computed(() =>
 
         </div>
       </div>
+      </ScrollArea>
     </SidebarInset>
   </SidebarProvider>
 </template>

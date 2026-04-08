@@ -208,9 +208,9 @@ function save() {
         </div>
       </div>
 
-      <div class="px-6 py-4 border-t border-border flex items-center justify-end gap-2 shrink-0">
+      <div class="px-6 py-4 border-t border-border flex items-center gap-2 shrink-0">
+        <Button class="flex-1" @click="save">{{ isNew ? 'Log win' : 'Save changes' }}</Button>
         <Button variant="outline" @click="localOpen = false">Cancel</Button>
-        <Button @click="save">{{ isNew ? 'Log win' : 'Save changes' }}</Button>
       </div>
     </SheetContent>
   </Sheet>
