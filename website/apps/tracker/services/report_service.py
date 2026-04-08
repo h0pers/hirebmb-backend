@@ -4,7 +4,11 @@ from dataclasses import dataclass
 from datetime import date
 from statistics import mean
 
+from django.core.files.base import ContentFile
 from django.db.models import Q
+from django.template.loader import render_to_string
+from django.utils import timezone
+from weasyprint import HTML
 
 from apps.tracker.models import Achievement, CareerEvent, Report
 
@@ -35,20 +39,53 @@ class CareerEventSnapshotDTO:
     achievements: tuple[AchievementSnapshotDTO, ...]
 
 
+@dataclass(frozen=True)
+class SnapshotSummaryDTO:
+    total: int
+    completed: int
+    in_progress: int
+    draft: int
+    completion_rate: float
+    avg_completion_time_days: float | None
+    by_type: dict[str, int]
+    top_tags: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class TimelineItemDTO:
+    period: str
+    created: int
+    completed: int
+    created_cumulative: int
+    completed_cumulative: int
+    completion_rate: float
+
+
+@dataclass(frozen=True)
+class SnapshotTimelineDTO:
+    grouping: str
+    items: tuple[TimelineItemDTO, ...]
+
+
+@dataclass(frozen=True)
+class ReportSnapshotDTO:
+    summary: SnapshotSummaryDTO
+    timeline: SnapshotTimelineDTO
+    career_events: tuple[CareerEventSnapshotDTO, ...]
+    unassigned: tuple[AchievementSnapshotDTO, ...]
+
+
 class ReportSnapshotService:
     """
-    Builds the denormalized snapshot dict stored in Report.snapshot.
+    Builds the denormalized snapshot stored in Report.snapshot.
 
     The snapshot freezes the state of the user's achievements and career events
     at generation time so the report page remains consistent even if the
     underlying data changes later.
-
-    Call ReportSnapshotService.build(report) and store the result in
-    report.snapshot before marking the report as ready.
     """
 
     @staticmethod
-    def build(report: Report) -> dict:
+    def build(report: Report) -> ReportSnapshotDTO:
         """
         Query achievements and career events for the report period, then
         assemble the full snapshot structure:
@@ -91,7 +128,7 @@ class ReportSnapshotService:
             else:
                 unassigned.append(ach)
 
-        career_event_dtos = [
+        career_event_dtos = tuple(
             CareerEventSnapshotDTO(
                 id=event.pk,
                 title=event.title,
@@ -107,24 +144,18 @@ class ReportSnapshotService:
                 ),
             )
             for event in career_events
-        ]
+        )
 
-        return {
-            "summary": ReportSnapshotService._build_summary(achievements),
-            "timeline": ReportSnapshotService._build_timeline(
+        return ReportSnapshotDTO(
+            summary=ReportSnapshotService._build_summary(achievements),
+            timeline=ReportSnapshotService._build_timeline(
                 achievements, period_start, period_end
             ),
-            "career_events": [
-                ReportSnapshotService._career_event_dto_to_dict(e)
-                for e in career_event_dtos
-            ],
-            "unassigned": [
-                ReportSnapshotService._achievement_dto_to_dict(
-                    ReportSnapshotService._achievement_dto(a)
-                )
-                for a in unassigned
-            ],
-        }
+            career_events=career_event_dtos,
+            unassigned=tuple(
+                ReportSnapshotService._achievement_dto(a) for a in unassigned
+            ),
+        )
 
     @staticmethod
     def _achievement_dto(ach: Achievement) -> AchievementSnapshotDTO:
@@ -141,22 +172,35 @@ class ReportSnapshotService:
         )
 
     @staticmethod
-    def _achievement_dto_to_dict(dto: AchievementSnapshotDTO) -> dict:
-        d = dataclasses.asdict(dto)
-        d["tags"] = list(d["tags"])
-        return d
+    def generate_pdf(report: Report, snapshot: ReportSnapshotDTO) -> ContentFile:
+        completion_rate = round(snapshot.summary.completion_rate * 100)
+        html_string = render_to_string(
+            "tracker/reports/pdf_report.html",
+            {
+                "report": report,
+                "snapshot": snapshot,
+                "completion_rate": completion_rate,
+                "generated_at": timezone.now(),
+            },
+        )
+        pdf_bytes = HTML(string=html_string).write_pdf()
+        filename = f"report_{report.pk}.pdf"
+        return ContentFile(pdf_bytes, name=filename)
 
     @staticmethod
-    def _career_event_dto_to_dict(dto: CareerEventSnapshotDTO) -> dict:
-        d = dataclasses.asdict(dto)
-        d["achievements"] = [{**a, "tags": list(a["tags"])} for a in d["achievements"]]
-        return d
+    def mark_generating(report: Report) -> None:
+        report.status = Report.Status.GENERATING
+        report.snapshot = None
+        report.save(update_fields=["status", "snapshot", "updated_at"])
 
     @staticmethod
-    def mark_ready(report: Report, snapshot: dict) -> None:
-        report.snapshot = snapshot
+    def mark_ready(
+        report: Report, snapshot: ReportSnapshotDTO, pdf_file: ContentFile
+    ) -> None:
+        report.snapshot = dataclasses.asdict(snapshot)
         report.status = Report.Status.READY
-        report.save(update_fields=["snapshot", "status", "updated_at"])
+        report.pdf_file = pdf_file
+        report.save(update_fields=["snapshot", "status", "pdf_file", "updated_at"])
 
     @staticmethod
     def mark_failed(report: Report) -> None:
@@ -164,8 +208,7 @@ class ReportSnapshotService:
         report.save(update_fields=["status", "updated_at"])
 
     @staticmethod
-    def _build_summary(achievements: list[Achievement]) -> dict:
-        """Compute aggregate stats over the given achievement list."""
+    def _build_summary(achievements: list[Achievement]) -> SnapshotSummaryDTO:
         total = len(achievements)
         completed = [
             a for a in achievements if a.status == Achievement.Status.COMPLETED
@@ -189,23 +232,23 @@ class ReportSnapshotService:
                 delta = ach.completion_date - ach.created_at.date()
                 durations.append(delta.days)
 
-        top_tags = sorted(tag_counts, key=lambda t: -tag_counts[t])[:10]
+        top_tags = tuple(sorted(tag_counts, key=lambda t: -tag_counts[t])[:10])
 
-        return {
-            "total": total,
-            "completed": len(completed),
-            "in_progress": in_progress,
-            "draft": draft,
-            "completion_rate": len(completed) / total if total > 0 else 0.0,
-            "avg_completion_time_days": mean(durations) if durations else None,
-            "by_type": dict(by_type),
-            "top_tags": top_tags,
-        }
+        return SnapshotSummaryDTO(
+            total=total,
+            completed=len(completed),
+            in_progress=in_progress,
+            draft=draft,
+            completion_rate=len(completed) / total if total > 0 else 0.0,
+            avg_completion_time_days=mean(durations) if durations else None,
+            by_type=dict(by_type),
+            top_tags=top_tags,
+        )
 
     @staticmethod
     def _build_timeline(
         achievements: list[Achievement], period_start: date, period_end: date
-    ) -> dict:
+    ) -> SnapshotTimelineDTO:
         """
         Build a monthly timeline of created and completed achievements within
         the period. Every month between period_start and period_end is included
@@ -242,14 +285,14 @@ class ReportSnapshotService:
             created_cum += created
             completed_cum += completed
             items.append(
-                {
-                    "period": f"{key.year}-{key.month:02d}",
-                    "created": created,
-                    "completed": completed,
-                    "created_cumulative": created_cum,
-                    "completed_cumulative": completed_cum,
-                    "completion_rate": completed / created if created > 0 else 0.0,
-                }
+                TimelineItemDTO(
+                    period=f"{key.year}-{key.month:02d}",
+                    created=created,
+                    completed=completed,
+                    created_cumulative=created_cum,
+                    completed_cumulative=completed_cum,
+                    completion_rate=completed / created if created > 0 else 0.0,
+                )
             )
 
-        return {"grouping": "month", "items": items}
+        return SnapshotTimelineDTO(grouping="month", items=tuple(items))

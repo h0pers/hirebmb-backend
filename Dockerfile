@@ -58,7 +58,17 @@ ENV \
     DJANGO_DEV_SERVER_PORT=$DJANGO_DEV_SERVER_PORT
 
 # Runtime deps only + user
-RUN apk add --no-cache su-exec libpq-dev && \
+RUN apk add --no-cache \
+        su-exec \
+        libpq-dev \
+        # WeasyPrint runtime dependencies
+        ttf-liberation \
+        so:libgobject-2.0.so.0 \
+        so:libpango-1.0.so.0 \
+        so:libharfbuzz.so.0 \
+        so:libharfbuzz-subset.so.0 \
+        so:libfontconfig.so.1 \
+        so:libpangoft2-1.0.so.0 && \
     adduser -s /bin/sh -D -u $USER_UID $USER
 
 COPY --from=deps /opt/venv /opt/venv
@@ -67,6 +77,7 @@ WORKDIR $DJANGO_BASE_DIR
 
 COPY docker-entrypoint.sh /
 COPY docker-cmd.sh /
+COPY celery.sh /
 COPY $PROJECT_NAME $DJANGO_BASE_DIR
 
 RUN chmod +x /docker-entrypoint.sh /docker-cmd.sh && \

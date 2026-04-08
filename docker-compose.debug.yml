@@ -30,6 +30,17 @@ services:
       - "traefik.http.routers.development.rule=Host(`127.0.0.1`) || Host(`localhost`)"
       - "traefik.http.routers.development.entrypoints=web"
 
+  celery:
+    image: backend
+    restart: unless-stopped
+    env_file: .env
+    command: ["/celery.sh", "--worker"]
+    volumes:
+      - "media-data:/var/www/media"
+    depends_on:
+      - redis
+      - backend
+
   reverse-proxy:
     image: traefik:v3.6
     env_file: .env

@@ -1,10 +1,16 @@
 import uuid
 
 from django.conf import settings
+from django.core.serializers.json import DjangoJSONEncoder
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimestampModel
+
+
+def report_pdf_upload_to(instance, filename):
+    return f"users/{instance.user_id}/reports/{filename}"
 
 
 class Report(TimestampModel):
@@ -32,6 +38,7 @@ class Report(TimestampModel):
         default=Status.GENERATING,
     )
     snapshot = models.JSONField(
+        encoder=DjangoJSONEncoder,
         null=True,
         blank=True,
         help_text=_(
@@ -39,6 +46,13 @@ class Report(TimestampModel):
             "Contains summary stats, career events with achievements, "
             "unassigned achievements, and monthly completion timeline."
         ),
+    )
+    pdf_file = models.FileField(
+        upload_to=report_pdf_upload_to,
+        null=True,
+        blank=True,
+        editable=False,
+        validators=[FileExtensionValidator(allowed_extensions=["pdf"])],
     )
 
     class Meta(TimestampModel.Meta):

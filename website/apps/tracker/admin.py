@@ -42,4 +42,4 @@ class ReportAdmin(admin.ModelAdmin):
         "created_at",
     )
     list_filter = ("status",)
-    readonly_fields = ("id", "snapshot", "created_at", "updated_at")
+    readonly_fields = ("id", "snapshot", "pdf_file", "created_at", "updated_at")
