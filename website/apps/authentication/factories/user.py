@@ -17,7 +17,18 @@ class UserFactory(DjangoModelFactory):
     def _create(cls, model_class, *args, **kwargs):
         manager = cls._get_manager(model_class)
         password = kwargs.pop("password", None)
-        user = manager.create_user(*args, **kwargs)
+
+        # Use get_or_create keyed on email so re-running doesn't fail on the unique constraint
+        get_or_create_fields = cls._meta.django_get_or_create
+        if get_or_create_fields:
+            lookup = {k: kwargs.pop(k) for k in get_or_create_fields if k in kwargs}
+            try:
+                user = manager.get(**lookup)
+            except model_class.DoesNotExist:
+                user = manager.create_user(**lookup, **kwargs)
+        else:
+            user = manager.create_user(*args, **kwargs)
+
         if password:
             user.set_password(password)
             user.save(update_fields=["password"])
