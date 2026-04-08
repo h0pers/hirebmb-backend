@@ -21,6 +21,11 @@ achievements_router.register(
 
 urlpatterns = [
     path(
+        "reports/<uuid:pk>/stream/",
+        views.ReportStreamView.as_view(),
+        name="report-stream",
+    ),
+    path(
         "analytics/",
         include(
             [

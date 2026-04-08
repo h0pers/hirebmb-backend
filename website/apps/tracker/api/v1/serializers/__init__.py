@@ -22,9 +22,11 @@ from .report import (
     ReportAchievementSerializer,
     ReportCareerEventSerializer,
     ReportCreateSerializer,
+    ReportListSerializer,
     ReportSerializer,
     ReportSnapshotSerializer,
     ReportSummarySerializer,
+    ReportUpdateSerializer,
 )
 
 __all__ = [
@@ -48,8 +50,10 @@ __all__ = [
     "PeriodSummarySerializer",
     "PeriodComparisonSerializer",
     # Report
+    "ReportListSerializer",
     "ReportSerializer",
     "ReportCreateSerializer",
+    "ReportUpdateSerializer",
     "ReportSnapshotSerializer",
     "ReportSummarySerializer",
     "ReportAchievementSerializer",

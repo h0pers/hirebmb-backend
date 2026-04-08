@@ -1,6 +1,7 @@
 import json
 
 from django.http import StreamingHttpResponse
+from rest_framework.renderers import BaseRenderer
 
 
 def sse_chunk(delta: str) -> dict:
@@ -56,3 +57,13 @@ class ServerSentEventResponse(StreamingHttpResponse):
             if event:
                 yield f"event: {event}\n"
             yield f"data: {json.dumps(payload)}\n\n"
+
+
+class ServerSentEventRenderer(BaseRenderer):
+    """Tells DRF this view accepts text/event-stream, passing content negotiation."""
+
+    media_type = "text/event-stream"
+    format = "event-stream"
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        return data

@@ -1,12 +1,23 @@
-from rest_framework import mixins, status
+import asyncio
+
+from adrf.views import APIView as AsyncAPIView
+from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.viewsets import GenericViewSet, ModelViewSet
+from rest_framework.viewsets import ModelViewSet
 
+from apps.core.redis import get_async_redis_client
+from apps.core.sse import (
+    ServerSentEventRenderer,
+    ServerSentEventResponse,
+    sse_done,
+    sse_error,
+    sse_meta,
+)
 from apps.tracker.api.v1.filters import AchievementFilterSet, CareerEventFilterSet
 from apps.tracker.api.v1.schema import (
     achievement_document_schema,
@@ -30,7 +41,9 @@ from apps.tracker.api.v1.serializers import (
     PeriodComparisonSerializer,
     PortfolioOverviewAnalyticsSerializer,
     ReportCreateSerializer,
+    ReportListSerializer,
     ReportSerializer,
+    ReportUpdateSerializer,
     SkillTagAnalyticsSerializer,
     TimelineAnalyticsSerializer,
     UpdateAchievementDocumentSerializer,
@@ -44,9 +57,10 @@ from apps.tracker.models import (
 from apps.tracker.services import (
     AchievementReorderDTO,
     AchievementReorderService,
+    ReportSnapshotService,
     TrackerAnalyticService,
 )
-from apps.tracker.tasks import generate_report_snapshot
+from apps.tracker.tasks import REPORT_CHANNEL, generate_report_snapshot
 
 
 @achievement_schema
@@ -184,23 +198,78 @@ class AnalyticsPeriodComparisonView(APIView):
 
 
 @report_schema
-class ReportViewSet(
-    mixins.CreateModelMixin,
-    mixins.RetrieveModelMixin,
-    mixins.ListModelMixin,
-    mixins.DestroyModelMixin,
-    GenericViewSet,
-):
+class ReportViewSet(ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         return Report.objects.filter(user=self.request.user)
 
     def get_serializer_class(self):
+        if self.action == "list":
+            return ReportListSerializer
         if self.action == "create":
             return ReportCreateSerializer
+        if self.action in ("update", "partial_update"):
+            return ReportUpdateSerializer
         return ReportSerializer
 
     def perform_create(self, serializer):
         report = serializer.save(status=Report.Status.GENERATING)
         generate_report_snapshot.delay(report_id=str(report.pk))
+
+    @action(detail=True, methods=["post"], url_path="regenerate")
+    def regenerate(self, request, pk=None):
+        report = self.get_object()
+        ReportSnapshotService.mark_generating(report)
+        generate_report_snapshot.delay(report_id=str(report.pk))
+        serializer = ReportListSerializer(report)
+        return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
+
+
+class ReportStreamView(AsyncAPIView):
+    """SSE stream that resolves when a report leaves 'generating' status.
+
+    Subscribes to a Redis Pub/Sub channel published by the Celery task.
+    Emits one ``meta`` event with ``id`` and ``status`` then closes.
+    The client should refetch the full report from the REST endpoint on receipt.
+
+    If the report is already settled on connect, the event is emitted
+    immediately without opening a Redis subscription.
+    """
+
+    permission_classes = [IsAuthenticated]
+    renderer_classes = [ServerSentEventRenderer]
+
+    async def get(self, request, pk):
+        async def stream():
+            report = await Report.objects.filter(user=request.user, pk=pk).afirst()
+
+            if report is None:
+                yield sse_error("Report not found.")
+                yield sse_done()
+                return
+
+            if report.status != Report.Status.GENERATING:
+                yield sse_meta(id=str(report.pk), status=report.status)
+                yield sse_done()
+                return
+
+            # Wait for the Celery task to publish on the report's channel
+            async with get_async_redis_client() as redis:
+                async with redis.pubsub() as pubsub:
+                    await pubsub.subscribe(REPORT_CHANNEL.format(report_id=str(pk)))
+                    try:
+                        async with asyncio.timeout(120):
+                            async for message in pubsub.listen():
+                                if message["type"] == "message":
+                                    break
+                    except TimeoutError:
+                        pass
+
+            # Re-fetch the final status and notify the client
+            report = await Report.objects.filter(user=request.user, pk=pk).afirst()
+            if report:
+                yield sse_meta(id=str(report.pk), status=report.status)
+            yield sse_done()
+
+        return ServerSentEventResponse(stream())
