@@ -47,11 +47,15 @@ services:
         read_only: true
         volume:
           nocopy: true
+      - type: bind
+        source: ./nginx/robots.txt
+        target: /usr/share/nginx/html/robots.txt
+        read_only: true
     depends_on:
       - backend
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.staticfiles.rule=PathPrefix(`/static/`) || PathPrefix(`/media/`)"
+      - "traefik.http.routers.staticfiles.rule=PathPrefix(`/static/`) || PathPrefix(`/media/`) || Path(`/robots.txt`)"
       - "traefik.http.routers.staticfiles.entrypoints=web"
       - "traefik.http.routers.staticfiles.priority=2"
 
