@@ -91,6 +91,11 @@ const cancellingEmail = ref(false)
 const resendLoading = ref(false)
 const resendSent = ref(false)
 
+function closeEmailForm() {
+  showEmailForm.value = false
+  emailStatus.value = null
+}
+
 watch(
   () => auth.user?.pending_email?.id,
   () => {
@@ -311,17 +316,7 @@ const initials = computed(() => {
                     <IconLoader2 v-if="emailSaving" class="size-4 animate-spin" />
                     Send verification
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    :disabled="emailSaving"
-                    @click="
-                      showEmailForm = false
-                      emailStatus = null
-                    "
-                  >
-                    Cancel
-                  </Button>
+                  <Button variant="ghost" size="sm" :disabled="emailSaving" @click="closeEmailForm"> Cancel </Button>
                 </div>
               </div>
             </div>
