@@ -1,4 +1,5 @@
 <script setup>
+import DOMPurify from 'dompurify'
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { IconArrowUp } from '@tabler/icons-vue'
 import AppSidebar from '@/components/AppSidebar.vue'
@@ -163,11 +164,6 @@ function stopStreaming() {
   streamController = null
 }
 
-function clearChat() {
-  if (isStreaming.value) stopStreaming()
-  messages.value = []
-}
-
 function handleKeydown(e) {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
@@ -176,7 +172,7 @@ function handleKeydown(e) {
 }
 
 function renderContent(text) {
-  return text
+  const html = text
     .replace(/```(\w*)\n?([\s\S]*?)```/g, '<pre class="code-block"><code>$2</code></pre>')
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/^### (.*$)/gm, '<h3>$1</h3>')
@@ -185,6 +181,7 @@ function renderContent(text) {
     .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
     .replace(/\n\n/g, '</p><p>')
     .replace(/\n/g, '<br>')
+  return DOMPurify.sanitize(html)
 }
 
 const isEmpty = computed(() => messages.value.length === 0)
@@ -317,6 +314,7 @@ onMounted(() => {
                 "
               >
                 <span v-if="msg.role === 'user'">{{ msg.content }}</span>
+                <!-- eslint-disable-next-line vue/no-v-html -->
                 <div v-else class="ai-content" v-html="renderContent(msg.content)" />
               </div>
             </div>

@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
-const props = defineProps({
+defineProps({
   signupUrl: {
     type: String,
     required: true,
