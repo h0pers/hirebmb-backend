@@ -18,7 +18,7 @@ import { useAuthStore } from '@/app/stores/auth'
 
 const auth = useAuthStore()
 const user = computed(() => ({
-  name: auth.user?.name || auth.user?.email?.split('@')[0] || 'User',
+  name: auth.displayName,
   email: auth.user?.email || '',
   avatar: '',
 }))

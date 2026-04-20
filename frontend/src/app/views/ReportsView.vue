@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
 import {
   IconFileDescription,
   IconPlus,
@@ -133,6 +133,12 @@ async function submitCreate() {
 // ─── Selected report ──────────────────────────────────────────────────────────
 
 const selectedId = ref(null)
+const collapsedEvents = reactive(new Set())
+
+function toggleEvent(id) {
+  if (collapsedEvents.has(id)) collapsedEvents.delete(id)
+  else collapsedEvents.add(id)
+}
 const selected = computed(() => store.reports.find((r) => r.id === selectedId.value) ?? null)
 
 // ─── Inline title edit ────────────────────────────────────────────────────────
@@ -161,6 +167,7 @@ function cancelTitleEdit() {
 
 async function selectReport(r) {
   editingTitle.value = false
+  collapsedEvents.clear()
   selectedId.value = r.id
   if (r.status === 'ready' && r.snapshot === undefined) {
     await store.fetchOne(r.id)
@@ -212,30 +219,32 @@ onUnmounted(() => store.stopAll())
         <!-- Mobile: hidden when a report is selected (detail takes full screen) -->
         <!-- Desktop: fixed width when detail is open, full width otherwise -->
         <div
-          class="flex flex-col border-r border-border transition-all duration-200"
+          class="flex flex-col border-r border-border"
           :class="selected ? 'hidden md:flex md:w-80 md:shrink-0' : 'flex flex-1'"
         >
           <!-- Toolbar -->
-          <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-border shrink-0">
-            <span class="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              {{ store.reports.length }} report{{ store.reports.length === 1 ? '' : 's' }}
-            </span>
-            <Button size="sm" @click="openCreate">
-              <IconPlus class="size-3.5" />
-              New
-            </Button>
+          <div class="border-b border-border shrink-0">
+            <div class="flex items-center justify-between gap-2 px-4 lg:px-6 py-3">
+              <span class="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                {{ store.reports.length }} report{{ store.reports.length === 1 ? '' : 's' }}
+              </span>
+              <Button size="sm" @click="openCreate">
+                <IconPlus class="size-3.5" />
+                New
+              </Button>
+            </div>
           </div>
 
           <ScrollArea class="flex-1 min-h-0">
             <!-- Loading -->
-            <div v-if="store.loading" class="p-3 space-y-2">
+            <div v-if="store.loading" class="px-4 lg:px-6 py-3 space-y-2">
               <Skeleton v-for="i in 4" :key="i" class="h-16 w-full rounded-lg" />
             </div>
 
             <!-- Empty -->
             <div
               v-else-if="!store.reports.length"
-              class="flex flex-col items-center justify-center gap-3 py-20 px-6 text-center"
+              class="flex flex-col items-center justify-center gap-3 py-20 px-4 lg:px-6 text-center"
             >
               <div class="size-12 rounded-2xl bg-muted flex items-center justify-center">
                 <IconFileDescription class="size-6 text-muted-foreground" />
@@ -253,7 +262,7 @@ onUnmounted(() => store.stopAll())
             </div>
 
             <!-- Report list -->
-            <div v-else class="p-2 space-y-1">
+            <div v-else class="px-4 lg:px-6 py-2 space-y-1">
               <button
                 v-for="report in store.reports"
                 :key="report.id"
@@ -296,16 +305,6 @@ onUnmounted(() => store.stopAll())
                     {{ fmtDate(report.period_start) }} – {{ fmtDate(report.period_end) }}
                   </p>
 
-                  <!-- Quick stat (ready only) -->
-                  <p
-                    v-if="report.status === 'ready'"
-                    class="mt-1 text-[11px] text-muted-foreground/70"
-                  >
-                    <span v-if="report.snapshot">
-                      {{ report.snapshot.summary.completed }}/{{ report.snapshot.summary.total }} completed
-                    </span>
-                    <span v-else class="text-emerald-400/70">Ready</span>
-                  </p>
                 </div>
               </button>
             </div>
@@ -395,7 +394,7 @@ onUnmounted(() => store.stopAll())
           </div>
 
           <ScrollArea class="flex-1 min-h-0">
-            <div class="p-4 md:p-6 max-w-3xl mx-auto space-y-6">
+            <div class="p-4 md:p-6 space-y-6">
 
               <!-- Generating -->
               <div
@@ -508,18 +507,96 @@ onUnmounted(() => store.stopAll())
                       :key="event.id"
                       class="rounded-lg border border-border bg-card"
                     >
-                      <div class="px-4 py-3 border-b border-border">
-                        <div class="flex items-center justify-between gap-2">
-                          <div>
-                            <p class="text-sm font-semibold">{{ event.title }}</p>
-                            <p class="text-xs text-muted-foreground">{{ event.organization }}</p>
-                          </div>
-                          <Badge variant="outline" class="text-[11px] shrink-0">{{ event.type_label }}</Badge>
+                      <!-- Event header -->
+                      <div class="px-4 py-3 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <p class="text-sm font-semibold truncate">{{ event.title }}</p>
+                          <p class="text-xs text-muted-foreground">{{ event.organization }}</p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <Badge variant="outline" class="text-[11px]">{{ event.type_label }}</Badge>
+                          <button
+                            class="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                            @click="toggleEvent(event.id)"
+                          >
+                            <IconChevronLeft
+                              class="size-3.5 transition-transform duration-200"
+                              :class="collapsedEvents.has(event.id) ? '-rotate-90' : 'rotate-90'"
+                            />
+                          </button>
                         </div>
                       </div>
-                      <div v-if="event.achievements?.length" class="divide-y divide-border">
+
+                      <!-- Achievements list (CSS Grid collapse) -->
+                      <div
+                        class="grid transition-[grid-template-rows] duration-300 ease-in-out"
+                        :style="{ gridTemplateRows: collapsedEvents.has(event.id) ? '0fr' : '1fr' }"
+                      >
+                        <div class="overflow-hidden min-h-0">
+                          <div class="border-t border-border" />
+                          <div v-if="event.achievements?.length" class="divide-y divide-border">
+                            <div
+                              v-for="ach in event.achievements"
+                              :key="ach.id"
+                              class="px-4 py-2.5 flex items-start gap-2"
+                            >
+                              <IconTrophy class="size-3.5 mt-0.5 shrink-0 text-muted-foreground/40" />
+                              <div class="min-w-0 flex-1">
+                                <p class="text-sm leading-snug">{{ ach.name }}</p>
+                                <p v-if="ach.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-2">{{ ach.description }}</p>
+                                <div class="flex flex-wrap gap-1 mt-1">
+                                  <span
+                                    v-for="tag in ach.tags"
+                                    :key="tag"
+                                    class="text-[10px] px-1 py-0.5 rounded bg-muted text-muted-foreground"
+                                  >
+                                    #{{ tag }}
+                                  </span>
+                                </div>
+                              </div>
+                              <span
+                                v-if="ach.status === 'completed'"
+                                class="shrink-0 text-[11px] text-emerald-400 flex items-center gap-0.5"
+                              >
+                                <IconCheck class="size-3" />Done
+                              </span>
+                            </div>
+                          </div>
+                          <div v-else class="px-4 py-3 text-xs text-muted-foreground italic">
+                            No achievements in this period.
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Unassigned -->
+                <div v-if="selected.snapshot.unassigned?.length" class="rounded-lg border border-border bg-card">
+                  <!-- Header -->
+                  <div class="px-4 py-3 flex items-center justify-between gap-2">
+                    <p class="text-sm font-semibold">Unassigned</p>
+                    <button
+                      class="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                      @click="toggleEvent('unassigned')"
+                    >
+                      <IconChevronLeft
+                        class="size-3.5 transition-transform duration-200"
+                        :class="collapsedEvents.has('unassigned') ? '-rotate-90' : 'rotate-90'"
+                      />
+                    </button>
+                  </div>
+
+                  <!-- Achievements (CSS Grid collapse) -->
+                  <div
+                    class="grid transition-[grid-template-rows] duration-300 ease-in-out"
+                    :style="{ gridTemplateRows: collapsedEvents.has('unassigned') ? '0fr' : '1fr' }"
+                  >
+                    <div class="overflow-hidden min-h-0">
+                      <div class="border-t border-border" />
+                      <div class="divide-y divide-border">
                         <div
-                          v-for="ach in event.achievements"
+                          v-for="ach in selected.snapshot.unassigned"
                           :key="ach.id"
                           class="px-4 py-2.5 flex items-start gap-2"
                         >
@@ -527,15 +604,6 @@ onUnmounted(() => store.stopAll())
                           <div class="min-w-0 flex-1">
                             <p class="text-sm leading-snug">{{ ach.name }}</p>
                             <p v-if="ach.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-2">{{ ach.description }}</p>
-                            <div class="flex flex-wrap gap-1 mt-1">
-                              <span
-                                v-for="tag in ach.tags"
-                                :key="tag"
-                                class="text-[10px] px-1 py-0.5 rounded bg-muted text-muted-foreground"
-                              >
-                                #{{ tag }}
-                              </span>
-                            </div>
                           </div>
                           <span
                             v-if="ach.status === 'completed'"
@@ -545,36 +613,6 @@ onUnmounted(() => store.stopAll())
                           </span>
                         </div>
                       </div>
-                      <div v-else class="px-4 py-3 text-xs text-muted-foreground italic">
-                        No achievements in this period.
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Unassigned -->
-                <div v-if="selected.snapshot.unassigned?.length">
-                  <p class="text-sm font-medium mb-3 flex items-center gap-1.5">
-                    <IconTrophy class="size-4 text-muted-foreground" />
-                    Other achievements
-                  </p>
-                  <div class="rounded-lg border border-border bg-card divide-y divide-border">
-                    <div
-                      v-for="ach in selected.snapshot.unassigned"
-                      :key="ach.id"
-                      class="px-4 py-2.5 flex items-start gap-2"
-                    >
-                      <IconTrophy class="size-3.5 mt-0.5 shrink-0 text-muted-foreground/40" />
-                      <div class="min-w-0 flex-1">
-                        <p class="text-sm leading-snug">{{ ach.name }}</p>
-                        <p v-if="ach.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-2">{{ ach.description }}</p>
-                      </div>
-                      <span
-                        v-if="ach.status === 'completed'"
-                        class="shrink-0 text-[11px] text-emerald-400 flex items-center gap-0.5"
-                      >
-                        <IconCheck class="size-3" />Done
-                      </span>
                     </div>
                   </div>
                 </div>

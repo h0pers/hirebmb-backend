@@ -93,7 +93,8 @@ export const useAchievementsStore = defineStore('achievements', () => {
     items.value.unshift(created)
     // Prepend to the relevant section (career_event is write_only, use career_event_detail)
     const key = created.career_event_detail?.id != null ? String(created.career_event_detail.id) : 'unassigned'
-    sectionState.value[key]?.items.unshift(created)
+    _ensureSection(key)
+    sectionState.value[key].items.unshift(created)
     return created
   }
 

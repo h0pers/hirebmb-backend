@@ -1,5 +1,5 @@
 <script setup>
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useForm, useField } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import { z } from 'zod'
@@ -12,6 +12,7 @@ import { Separator } from '@/components/ui/separator'
 import { redirectToGoogle } from '@/app/lib/google-oauth'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 
 const schema = toTypedSchema(
@@ -33,9 +34,14 @@ const onSubmit = handleSubmit(async (values) => {
   loading.value = true
   try {
     await auth.login(values.email, values.password)
-    router.push('/')
+    router.push(route.query.next ?? '/')
   } catch (err) {
-    serverError.value = err.data?.non_field_errors?.[0] ?? 'Login failed. Please try again.'
+    const msg = err.data?.non_field_errors?.[0]
+    if (msg === 'E-mail is not verified.') {
+      router.push({ path: '/signup/confirm', query: { email: values.email } })
+    } else {
+      serverError.value = msg ?? 'Login failed. Please try again.'
+    }
   } finally {
     loading.value = false
   }
@@ -46,13 +52,13 @@ const onSubmit = handleSubmit(async (values) => {
   <div class="min-h-screen bg-background flex items-center justify-center px-4">
     <div class="w-full max-w-sm">
       <!-- Logo -->
-      <div class="text-center mb-8">
-        <a href="/" class="text-2xl font-bold tracking-tight"> hire<span class="text-brand">bmb</span> </a>
+      <div class="text-center mb-8 anim-fade-up" style="--delay: 0ms">
+        <a href="/" class="text-2xl font-bold tracking-tight font-display">hire<span class="text-brand">bmb</span></a>
         <p class="text-sm text-muted-foreground mt-2">Welcome back</p>
       </div>
 
       <!-- Card -->
-      <div class="bg-card border border-border rounded-xl p-8">
+      <div class="bg-card border border-border rounded-xl p-8 anim-fade-up" style="--delay: 60ms">
         <form novalidate class="space-y-5" @submit.prevent="onSubmit">
           <!-- Server error -->
           <div
@@ -80,12 +86,12 @@ const onSubmit = handleSubmit(async (values) => {
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <Label for="password">Password</Label>
-              <a
-                href="/app/password-reset"
+              <RouterLink
+                to="/password-reset"
                 class="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Forgot password?
-              </a>
+              </RouterLink>
             </div>
             <Input
               id="password"
@@ -110,7 +116,7 @@ const onSubmit = handleSubmit(async (values) => {
               <Separator class="flex-1" />
             </div>
 
-            <Button type="button" variant="outline" class="w-full" @click="redirectToGoogle">
+            <Button type="button" variant="outline" class="w-full" @click="redirectToGoogle(route.query.next)">
               <svg class="size-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -135,8 +141,7 @@ const onSubmit = handleSubmit(async (values) => {
         </form>
       </div>
 
-      <!-- Footer link -->
-      <p class="text-center text-sm text-muted-foreground mt-6">
+      <p class="text-center text-sm text-muted-foreground mt-6 anim-fade-up" style="--delay: 120ms">
         Don't have an account?
         <RouterLink to="/signup" class="text-foreground font-medium hover:text-brand transition-colors">
           Sign up

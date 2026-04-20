@@ -40,7 +40,7 @@ const onSubmit = handleSubmit(async (values) => {
   loading.value = true
   try {
     await auth.signup(values.email, values.password1, values.password2)
-    router.push('/')
+    router.push({ path: '/signup/confirm', query: { email: values.email } })
   } catch (err) {
     serverError.value = err.data?.non_field_errors?.[0] ?? 'Registration failed. Please try again.'
   } finally {
@@ -53,13 +53,13 @@ const onSubmit = handleSubmit(async (values) => {
   <div class="min-h-screen bg-background flex items-center justify-center px-4">
     <div class="w-full max-w-sm">
       <!-- Logo -->
-      <div class="text-center mb-8">
-        <a href="/" class="text-2xl font-bold tracking-tight"> hire<span class="text-brand">bmb</span> </a>
+      <div class="text-center mb-8 anim-fade-up" style="--delay: 0ms">
+        <a href="/" class="text-2xl font-bold tracking-tight font-display">hire<span class="text-brand">bmb</span></a>
         <p class="text-sm text-muted-foreground mt-2">Start tracking your career wins</p>
       </div>
 
       <!-- Card -->
-      <div class="bg-card border border-border rounded-xl p-8">
+      <div class="bg-card border border-border rounded-xl p-8 anim-fade-up" style="--delay: 60ms">
         <form novalidate class="space-y-5" @submit.prevent="onSubmit">
           <!-- Server error -->
           <div
@@ -150,8 +150,7 @@ const onSubmit = handleSubmit(async (values) => {
         </form>
       </div>
 
-      <!-- Footer link -->
-      <p class="text-center text-sm text-muted-foreground mt-6">
+      <p class="text-center text-sm text-muted-foreground mt-6 anim-fade-up" style="--delay: 120ms">
         Already have an account?
         <RouterLink to="/login" class="text-foreground font-medium hover:text-brand transition-colors">
           Sign in

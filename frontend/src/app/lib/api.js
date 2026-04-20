@@ -33,6 +33,10 @@ export const api = {
   sse: (path) => new EventSource(`${BASE_URL}${path}`),
 }
 
+export function isForbidden(e) {
+  return e?.status === 403
+}
+
 export const SSE = {
   META: 'meta',
   CHUNK: 'chunk',

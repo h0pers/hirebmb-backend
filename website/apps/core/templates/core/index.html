@@ -12,6 +12,16 @@
   <meta property="og:type" content="website">
   {% vite_hmr_client %}
   {% vite_asset 'src/landing/main.js' %}
+  {% if GOOGLE_ANALYTICS_ID %}
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id={{ GOOGLE_ANALYTICS_ID }}"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', '{{ GOOGLE_ANALYTICS_ID }}');
+  </script>
+  {% endif %}
 </head>
 <body class="bg-background text-foreground antialiased">
 
@@ -306,112 +316,7 @@
           </p>
         </div>
 
-        <!-- Single unified app window -->
-        <div class="bg-card border border-border rounded-xl overflow-hidden">
-
-          <!-- Shared header bar -->
-          <div class="flex items-center gap-3 px-4 py-3 border-b border-border bg-secondary/30">
-            <div class="flex gap-1.5" aria-hidden="true">
-              <span class="w-2.5 h-2.5 rounded-full bg-red-500/60"></span>
-              <span class="w-2.5 h-2.5 rounded-full bg-yellow-500/60"></span>
-              <span class="w-2.5 h-2.5 rounded-full bg-green-500/60"></span>
-            </div>
-            <span class="text-xs font-mono text-muted-foreground">hirebmb</span>
-            <div class="ml-auto flex items-center gap-1.5 text-xs text-brand font-semibold bg-brand/10 border border-brand/20 px-3 py-1 rounded-full">
-              <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L9.1 8.6 2 9.3l5 4.9-1.2 7L12 17.8l6.2 3.4-1.2-7 5-4.9-7.1-.7z"/></svg>
-              AI generated in 4s
-            </div>
-          </div>
-
-          <!-- Two panels -->
-          <div class="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border">
-
-            <!-- Left: raw log -->
-            <div class="p-5 font-mono text-xs space-y-3">
-              <div class="text-[10px] uppercase tracking-widest text-muted-foreground/40 mb-4">Your Log · Q1 2026 · 24 entries</div>
-              <div class="flex gap-2.5">
-                <span class="text-brand shrink-0 mt-0.5">▸</span>
-                <div>
-                  <div class="text-foreground font-medium">Migrated auth to JWT + OAuth2</div>
-                  <div class="text-muted-foreground mt-0.5">Reduced login errors by 94% · Jan 14</div>
-                </div>
-              </div>
-              <div class="flex gap-2.5">
-                <span class="text-brand shrink-0 mt-0.5">▸</span>
-                <div>
-                  <div class="text-foreground font-medium">Optimised checkout API latency</div>
-                  <div class="text-muted-foreground mt-0.5">P95: 800ms → 480ms · Jan 28</div>
-                </div>
-              </div>
-              <div class="flex gap-2.5">
-                <span class="text-brand shrink-0 mt-0.5">▸</span>
-                <div>
-                  <div class="text-foreground font-medium">Led architecture review for v2 API</div>
-                  <div class="text-muted-foreground mt-0.5">6 engineers, adopted org-wide · Feb 6</div>
-                </div>
-              </div>
-              <div class="flex gap-2.5">
-                <span class="text-brand shrink-0 mt-0.5">▸</span>
-                <div>
-                  <div class="text-foreground font-medium">Fixed critical payments bug in prod</div>
-                  <div class="text-muted-foreground mt-0.5">Resolved in 2h, saved ~$18k MRR · Feb 19</div>
-                </div>
-              </div>
-              <div class="flex gap-2.5">
-                <span class="text-brand shrink-0 mt-0.5">▸</span>
-                <div>
-                  <div class="text-foreground font-medium">Mentored 2 junior engineers</div>
-                  <div class="text-muted-foreground mt-0.5">Both shipped independently in 3 wks · Mar 3</div>
-                </div>
-              </div>
-              <div class="flex gap-2.5 opacity-35">
-                <span class="text-brand shrink-0">▸</span>
-                <div class="text-foreground">+ 19 more achievements...</div>
-              </div>
-            </div>
-
-            <!-- Right: AI output -->
-            <div class="p-5 space-y-4 text-xs bg-brand/[0.02]">
-              <div class="text-[10px] uppercase tracking-widest text-brand/60 mb-4 font-semibold font-mono">Promotion Case · Q1 2026</div>
-
-              <div>
-                <div class="text-[10px] uppercase tracking-widest text-muted-foreground/50 mb-1.5 font-semibold">Technical Impact</div>
-                <p class="text-foreground leading-relaxed">
-                  Delivered a full auth migration (JWT + OAuth2) reducing login errors by
-                  <strong class="text-brand">94%</strong> for <strong class="text-brand">50k DAU</strong>.
-                  Checkout API optimisation cut P95 latency to <strong class="text-brand">480ms</strong>,
-                  improving the highest-revenue user flow.
-                </p>
-              </div>
-
-              <div>
-                <div class="text-[10px] uppercase tracking-widest text-muted-foreground/50 mb-1.5 font-semibold">Business Impact</div>
-                <p class="text-foreground leading-relaxed">
-                  Identified and resolved a critical payments bug in under 2 hours, preventing
-                  an estimated <strong class="text-brand">$18k MRR loss</strong>. Owned resolution
-                  end-to-end with no escalation required.
-                </p>
-              </div>
-
-              <div>
-                <div class="text-[10px] uppercase tracking-widest text-muted-foreground/50 mb-1.5 font-semibold">Leadership &amp; Scope</div>
-                <p class="text-foreground leading-relaxed">
-                  Led an architecture review with <strong class="text-brand">6 engineers</strong>,
-                  producing a pattern adopted org-wide. Mentored 2 juniors - both shipped
-                  independently within 3 weeks.
-                </p>
-              </div>
-
-            </div>
-          </div>
-
-          <!-- Shared footer -->
-          <div class="px-5 py-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground bg-secondary/20">
-            <span>24 achievements · 3 skill areas · Q1 2026</span>
-            <a href="{% url 'tracker:signup' %}" class="text-brand font-medium hover:underline">Export PDF →</a>
-          </div>
-
-        </div>
+        <div id="ai-chat-demo" data-signup-url="{% url 'tracker:signup' %}"></div>
       </div>
     </section>
 
@@ -715,21 +620,24 @@
     <section id="pricing" class="py-24 px-6 border-b border-border">
       <div class="mx-auto max-w-4xl">
 
-        <div class="text-center mb-16">
-          <h2 class="font-display text-3xl md:text-4xl font-bold tracking-tight mb-4">Invest in your career</h2>
-          <p class="text-muted-foreground">
-            One promotion pays for years of hirebmb. Start free.
-          </p>
+        <div class="flex items-center justify-between gap-8 mb-12">
+          <div>
+            <h2 class="font-display text-3xl md:text-4xl font-bold tracking-tight mb-2">Invest in your career</h2>
+            <p class="text-muted-foreground">
+              One promotion pays for years of hirebmb. Start free.
+            </p>
+          </div>
+          <div id="pricing-toggle" class="shrink-0"></div>
         </div>
 
-        <div class="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+        <div class="grid {% if products|length == 0 %}md:grid-cols-1{% elif products|length == 1 %}md:grid-cols-2{% else %}md:grid-cols-3{% endif %} gap-6 max-w-4xl mx-auto">
 
-          <!-- Free tier -->
-          <div class="bg-card border border-border rounded-xl p-8">
+          <!-- Free plan -->
+          <div class="bg-card border border-border rounded-xl p-7 flex flex-col">
             <div class="text-sm font-medium text-muted-foreground mb-4">Free</div>
             <div class="text-4xl font-bold mb-1">$0</div>
             <div class="text-sm text-muted-foreground mb-8">forever</div>
-            <ul class="space-y-3 text-sm mb-8" role="list">
+            <ul class="space-y-3 text-sm mb-8 flex-1" role="list">
               <li class="flex items-center gap-3">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                 Up to 20 achievements
@@ -744,55 +652,98 @@
               </li>
               <li class="flex items-center gap-3 text-muted-foreground/40">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                AI Promotion Writer
+                Export to PDF / Markdown
               </li>
               <li class="flex items-center gap-3 text-muted-foreground/40">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                Export to PDF / Markdown
+                AI Career Advisor chat
               </li>
             </ul>
-            <a href="{% url 'tracker:signup' %}" class="btn btn-outline btn-md w-full justify-center">
+            <a href="{% url 'tracker:signup' %}" class="btn btn-outline btn-md w-full justify-center mt-auto">
               Get started free
             </a>
           </div>
 
-          <!-- Pro tier -->
-          <div class="bg-card border-2 border-brand rounded-xl p-8 relative">
-            <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-brand text-black text-xs font-bold px-3 py-1 rounded-full">
+          {% for product in products %}
+          <div class="bg-card {% if product.is_popular %}border-2 border-brand{% else %}border border-border{% endif %} rounded-xl p-7 relative flex flex-col">
+
+            {% if product.is_popular %}
+            <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-brand text-black text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap">
               MOST POPULAR
             </div>
-            <div class="text-sm font-medium text-brand mb-4">Pro</div>
+            {% endif %}
+
+            <div class="text-sm font-medium {% if product.is_popular %}text-brand{% else %}text-muted-foreground{% endif %} mb-4">
+              {{ product.name }}
+            </div>
+
             <div class="flex items-baseline gap-1 mb-1">
-              <span class="text-4xl font-bold">$9</span>
+              <span class="text-4xl font-bold">
+                {% if product.monthly and product.annual %}
+                  <span class="monthly-content">${{ product.monthly.amount }}</span>
+                  <span class="annual-content">${{ product.annual.amount_per_month }}</span>
+                {% elif product.monthly %}
+                  ${{ product.monthly.amount }}
+                {% elif product.annual %}
+                  ${{ product.annual.amount_per_month }}
+                {% endif %}
+              </span>
               <span class="text-muted-foreground text-sm">/month</span>
             </div>
-            <div class="text-sm text-muted-foreground mb-8">billed monthly</div>
-            <ul class="space-y-3 text-sm mb-8" role="list">
-              <li class="flex items-center gap-3">
+            <div class="text-sm text-muted-foreground mb-1">
+              {% if product.monthly and product.annual %}
+                <span class="monthly-content">{{ product.monthly.billed_label }}</span>
+                <span class="annual-content">{{ product.annual.billed_label }}</span>
+              {% elif product.monthly %}
+                {{ product.monthly.billed_label }}
+              {% elif product.annual %}
+                {{ product.annual.billed_label }}
+              {% endif %}
+            </div>
+            {% if product.monthly and product.annual %}
+              {% if product.monthly.trial_period_days %}<p class="trial-badge monthly-content mb-6">✦ {{ product.monthly.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
+              {% if product.annual.trial_period_days %}<p class="trial-badge annual-content mb-6">✦ {{ product.annual.trial_period_days }}-day free trial</p>{% endif %}
+            {% elif product.monthly %}
+              {% if product.monthly.trial_period_days %}<p class="trial-badge mb-6">✦ {{ product.monthly.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
+            {% elif product.annual %}
+              {% if product.annual.trial_period_days %}<p class="trial-badge mb-6">✦ {{ product.annual.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
+            {% else %}
+              <p class="mb-8"></p>
+            {% endif %}
+
+            {% if product.features %}
+            <ul class="space-y-3 text-sm mb-8 flex-1" role="list">
+              {% for feat in product.features %}
+              <li class="flex items-center gap-3 {% if not feat.is_included %}text-muted-foreground/40{% endif %}">
+                {% if feat.is_included %}
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                Unlimited achievements
+                {% else %}
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                {% endif %}
+                {{ feat.text }}
               </li>
-              <li class="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                Skill tracking + evidence builder
-              </li>
-              <li class="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                Career timeline
-              </li>
-              <li class="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                <strong>AI Promotion Writer</strong>
-              </li>
-              <li class="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                Export to PDF / Markdown
-              </li>
+              {% endfor %}
             </ul>
-            <a href="{% url 'tracker:signup' %}?plan=pro" class="btn btn-primary btn-md w-full justify-center">
-              Start Pro - 14 days free
+            {% endif %}
+
+            <a
+              href="{% url 'tracker:billing' %}"
+              class="{% if product.is_popular %}btn btn-primary{% else %}btn btn-outline{% endif %} btn-md w-full justify-center mt-auto"
+            >
+              {% if product.monthly and product.annual %}
+                <span class="monthly-content">{% if product.monthly.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}</span>
+                <span class="annual-content">{% if product.annual.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}</span>
+              {% elif product.monthly %}
+                {% if product.monthly.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}
+              {% elif product.annual %}
+                {% if product.annual.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}
+              {% else %}
+                Subscribe
+              {% endif %}
             </a>
+
           </div>
+          {% endfor %}
 
         </div>
       </div>

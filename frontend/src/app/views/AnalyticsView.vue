@@ -11,7 +11,6 @@ import {
   IconLoader2,
   IconArrowUp,
   IconArrowDown,
-  IconTrendingUp,
   IconClock,
   IconCalendarStats,
 } from '@tabler/icons-vue'
@@ -22,7 +21,6 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   ChartContainer,
   ChartCrosshair,
@@ -31,20 +29,13 @@ import {
   componentToString,
 } from '@/components/ui/chart'
 import { useAnalyticsStore } from '@/app/stores/analytics'
-import { useBillingStore } from '@/app/stores/billing'
 
 const store = useAnalyticsStore()
-const billing = useBillingStore()
 
 const grouping = ref('month')
 const comparisonDays = ref(30)
 
-onMounted(async () => {
-  await Promise.all([
-    billing.fetchSubscription(),
-    store.fetchAll('month', 30),
-  ])
-})
+onMounted(() => store.fetchAll('month', 30))
 
 watch(grouping, (val) => store.fetchTimeline(val))
 watch(comparisonDays, (val) => store.fetchComparison(val))
@@ -119,17 +110,17 @@ const chartData = computed(() => {
 
 const pctDraft = computed(() => {
   const t = store.overview?.total || 0
-  return t > 0 ? ((store.overview.draft / t) * 100).toFixed(1) : 0
+  return t > 0 ? (((store.overview?.draft ?? 0) / t) * 100).toFixed(1) : 0
 })
 
 const pctInProgress = computed(() => {
   const t = store.overview?.total || 0
-  return t > 0 ? ((store.overview.in_progress / t) * 100).toFixed(1) : 0
+  return t > 0 ? (((store.overview?.in_progress ?? 0) / t) * 100).toFixed(1) : 0
 })
 
 const pctCompleted = computed(() => {
   const t = store.overview?.total || 0
-  return t > 0 ? ((store.overview.completed / t) * 100).toFixed(1) : 0
+  return t > 0 ? (((store.overview?.completed ?? 0) / t) * 100).toFixed(1) : 0
 })
 
 // ─── Portfolio ────────────────────────────────────────────────────────────────
@@ -152,7 +143,7 @@ const portfolioByType = computed(() =>
 
       <!-- Empty state -->
       <div
-        v-else-if="!store.overview"
+        v-else-if="!store.overview && !store.forbidden.overview"
         class="flex flex-1 flex-col items-center justify-center py-24 gap-3"
       >
         <IconChartBar class="size-10 text-muted-foreground/40" />
@@ -161,9 +152,21 @@ const portfolioByType = computed(() =>
 
       <!-- Main content -->
       <ScrollArea v-else class="flex-1 min-h-0">
+
       <div class="flex flex-col gap-6 p-4 md:p-6">
 
-        <!-- Row 1: Stat cards (6) -->
+        <!-- Row 1: Stat cards (6) + Status strip -->
+        <div class="relative flex flex-col gap-4">
+        <div v-if="store.forbidden.overview" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm">
+          <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <IconLock class="size-4" />
+            Premium feature
+          </div>
+          <Button size="sm" as-child>
+            <RouterLink to="/billing">Upgrade to unlock</RouterLink>
+          </Button>
+        </div>
+        <div :class="store.forbidden.overview ? 'blur-sm pointer-events-none select-none' : ''" class="flex flex-col gap-4">
         <div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
 
           <!-- Total -->
@@ -177,7 +180,7 @@ const portfolioByType = computed(() =>
             </CardHeader>
             <CardContent>
               <div class="text-3xl font-bold tracking-tight">
-                {{ store.overview.total ?? 0 }}
+                {{ store.overview?.total ?? 0 }}
               </div>
               <p class="mt-1 text-xs text-muted-foreground">All time</p>
             </CardContent>
@@ -192,10 +195,10 @@ const portfolioByType = computed(() =>
             </CardHeader>
             <CardContent>
               <div class="text-3xl font-bold tracking-tight">
-                {{ store.overview.completed ?? 0 }}
+                {{ store.overview?.completed ?? 0 }}
               </div>
               <p class="mt-1 text-xs text-muted-foreground">
-                {{ fmtRate(store.overview.completion_rate) }} completion rate
+                {{ fmtRate(store.overview?.completion_rate) }} completion rate
               </p>
             </CardContent>
           </Card>
@@ -211,11 +214,11 @@ const portfolioByType = computed(() =>
             </CardHeader>
             <CardContent>
               <div class="text-3xl font-bold tracking-tight">
-                {{ store.overview.streak_days ?? 0 }}
+                {{ store.overview?.streak_days ?? 0 }}
                 <span class="text-base font-normal text-muted-foreground">days</span>
               </div>
               <p class="mt-1 text-xs text-muted-foreground">
-                Best: {{ store.overview.max_streak_days ?? 0 }} days
+                Best: {{ store.overview?.max_streak_days ?? 0 }} days
               </p>
             </CardContent>
           </Card>
@@ -229,7 +232,7 @@ const portfolioByType = computed(() =>
             </CardHeader>
             <CardContent>
               <div class="text-3xl font-bold tracking-tight">
-                {{ store.overview.completed_last_30_days ?? 0 }}
+                {{ store.overview?.completed_last_30_days ?? 0 }}
               </div>
               <p class="mt-1 text-xs text-muted-foreground">Completed last 30 days</p>
             </CardContent>
@@ -247,16 +250,16 @@ const portfolioByType = computed(() =>
             <CardContent>
               <div class="text-3xl font-bold tracking-tight">
                 {{
-                  store.overview.avg_completion_time_days != null
-                    ? store.overview.avg_completion_time_days.toFixed(1) + 'd'
+                  store.overview?.avg_completion_time_days != null
+                    ? store.overview?.avg_completion_time_days.toFixed(1) + 'd'
                     : '\u2014'
                 }}
               </div>
               <p class="mt-1 text-xs text-muted-foreground">
                 median:
                 {{
-                  store.overview.median_completion_time_days != null
-                    ? store.overview.median_completion_time_days.toFixed(1) + 'd'
+                  store.overview?.median_completion_time_days != null
+                    ? store.overview?.median_completion_time_days.toFixed(1) + 'd'
                     : '\u2014'
                 }}
               </p>
@@ -272,7 +275,7 @@ const portfolioByType = computed(() =>
             </CardHeader>
             <CardContent>
               <div class="text-3xl font-bold tracking-tight">
-                {{ store.overview.active_days_count ?? 0 }}
+                {{ store.overview?.active_days_count ?? 0 }}
               </div>
               <p class="mt-1 text-xs text-muted-foreground">days with activity logged</p>
             </CardContent>
@@ -285,17 +288,17 @@ const portfolioByType = computed(() =>
           <span class="text-xs text-muted-foreground">Pipeline</span>
           <div class="flex items-center gap-1.5">
             <span class="size-2 rounded-full bg-zinc-500" />
-            <span class="text-sm font-semibold">{{ store.overview.draft ?? 0 }}</span>
+            <span class="text-sm font-semibold">{{ store.overview?.draft ?? 0 }}</span>
             <span class="text-xs text-muted-foreground">Draft</span>
           </div>
           <div class="flex items-center gap-1.5">
             <span class="size-2 rounded-full bg-blue-400" />
-            <span class="text-sm font-semibold">{{ store.overview.in_progress ?? 0 }}</span>
+            <span class="text-sm font-semibold">{{ store.overview?.in_progress ?? 0 }}</span>
             <span class="text-xs text-muted-foreground">In Progress</span>
           </div>
           <div class="flex items-center gap-1.5">
             <span class="size-2 rounded-full bg-emerald-400" />
-            <span class="text-sm font-semibold">{{ store.overview.completed ?? 0 }}</span>
+            <span class="text-sm font-semibold">{{ store.overview?.completed ?? 0 }}</span>
             <span class="text-xs text-muted-foreground">Completed</span>
           </div>
           <!-- Visual proportional bar -->
@@ -305,8 +308,21 @@ const portfolioByType = computed(() =>
             <div class="h-full bg-emerald-400/80 transition-all" :style="{ width: pctCompleted + '%' }" />
           </div>
         </div>
+        </div> <!-- end blur wrapper -->
+        </div> <!-- end relative wrapper -->
 
         <!-- Row 2: Timeline chart -->
+        <div class="relative">
+        <div v-if="store.forbidden.timeline" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm">
+          <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <IconLock class="size-4" />
+            Premium feature
+          </div>
+          <Button size="sm" as-child>
+            <RouterLink to="/billing">Upgrade to unlock</RouterLink>
+          </Button>
+        </div>
+        <div :class="store.forbidden.timeline ? 'blur-sm pointer-events-none select-none' : ''">
         <Card class="border-border bg-card pt-0">
           <CardHeader class="flex items-center gap-2 space-y-0 border-b border-border py-5 sm:flex-row">
             <div class="grid flex-1 gap-1">
@@ -325,7 +341,7 @@ const portfolioByType = computed(() =>
               </div>
             </div>
             <!-- Grouping selector (premium) or lock badge (free) -->
-            <div v-if="billing.isPremium" class="flex rounded-lg border border-border overflow-hidden">
+            <div v-if="!store.forbidden.timeline" class="flex rounded-lg border border-border overflow-hidden">
               <button
                 v-for="opt in ['day', 'week', 'month']"
                 :key="opt"
@@ -412,10 +428,12 @@ const portfolioByType = computed(() =>
             </ChartContainer>
           </CardContent>
         </Card>
+        </div> <!-- end blur wrapper -->
+        </div> <!-- end relative wrapper -->
 
         <!-- Portfolio Readiness (full width, premium gated) -->
         <div class="relative">
-          <div :class="!billing.isPremium ? 'blur-sm pointer-events-none select-none' : ''">
+          <div :class="store.forbidden.portfolio ? 'blur-sm pointer-events-none select-none' : ''">
             <Card class="border-border bg-card">
               <CardHeader class="border-b border-border pb-4">
                 <CardTitle>Portfolio Readiness</CardTitle>
@@ -538,7 +556,7 @@ const portfolioByType = computed(() =>
           </div>
           <!-- Premium overlay -->
           <div
-            v-if="!billing.isPremium"
+            v-if="store.forbidden.portfolio"
             class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm"
           >
             <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -556,7 +574,7 @@ const portfolioByType = computed(() =>
 
           <!-- Period comparison (premium gated) -->
           <div class="relative">
-            <div :class="!billing.isPremium ? 'blur-sm pointer-events-none select-none' : ''">
+            <div :class="store.forbidden.comparison ? 'blur-sm pointer-events-none select-none' : ''">
               <Card class="border-border bg-card">
                 <CardHeader class="flex flex-row items-start justify-between border-b border-border pb-4">
                   <div>
@@ -701,7 +719,7 @@ const portfolioByType = computed(() =>
             </div>
             <!-- Premium overlay -->
             <div
-              v-if="!billing.isPremium"
+              v-if="store.forbidden.comparison"
               class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm"
             >
               <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -715,6 +733,17 @@ const portfolioByType = computed(() =>
           </div>
 
           <!-- Skills table (partially gated) -->
+          <div class="relative">
+          <div v-if="store.forbidden.skills" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm">
+            <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+              <IconLock class="size-4" />
+              Premium feature
+            </div>
+            <Button size="sm" as-child>
+              <RouterLink to="/billing">Upgrade to unlock</RouterLink>
+            </Button>
+          </div>
+          <div :class="store.forbidden.skills ? 'blur-sm pointer-events-none select-none' : ''">
           <Card class="border-border bg-card">
             <CardHeader class="border-b border-border pb-4">
               <CardTitle>Top Skills &amp; Tags</CardTitle>
@@ -757,7 +786,7 @@ const portfolioByType = computed(() =>
                   <tbody>
                     <template v-for="(skill, index) in store.skills" :key="skill.name">
                       <tr
-                        v-if="billing.isPremium || index < 3"
+                        v-if="!store.forbidden.skills || index < 3"
                         class="border-b border-border/40 last:border-0"
                       >
                         <td class="py-2.5 pr-2 font-medium">{{ skill.name }}</td>
@@ -811,7 +840,7 @@ const portfolioByType = computed(() =>
                 </table>
               </div>
               <!-- Gradient fade + upgrade CTA for free users with more than 3 skills -->
-              <template v-if="!billing.isPremium && store.skills && store.skills.length > 3">
+              <template v-if="store.forbidden.skills && store.skills && store.skills.length > 3">
                 <div
                   class="relative -mt-16 h-24 bg-gradient-to-t from-card to-transparent pointer-events-none"
                 />
@@ -826,6 +855,8 @@ const portfolioByType = computed(() =>
               <div v-else class="pb-4" />
             </CardContent>
           </Card>
+          </div> <!-- end blur wrapper -->
+          </div> <!-- end relative wrapper -->
 
         </div>
       </div>

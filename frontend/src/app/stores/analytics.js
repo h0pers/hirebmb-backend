@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { api } from '@/app/lib/api'
+import { api, isForbidden } from '@/app/lib/api'
 
 export const useAnalyticsStore = defineStore('analytics', () => {
   const overview = ref(null)
@@ -11,34 +11,73 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   const loading = ref(false)
   const error = ref(null)
 
+  const forbidden = ref({
+    overview: false,
+    timeline: false,
+    skills: false,
+    comparison: false,
+    portfolio: false,
+  })
+
+  function resetForbidden() {
+    forbidden.value = {
+      overview: false,
+      timeline: false,
+      skills: false,
+      comparison: false,
+      portfolio: false,
+    }
+  }
+
   async function fetchOverview() {
-    const data = await api.get('/tracker/analytics/overview/')
-    overview.value = data
+    try {
+      overview.value = await api.get('/tracker/analytics/overview/')
+    } catch (e) {
+      if (isForbidden(e)) forbidden.value.overview = true
+      else throw e
+    }
   }
 
   async function fetchTimeline(grouping = 'month') {
-    const data = await api.get(`/tracker/analytics/timeline/?grouping=${grouping}`)
-    timeline.value = data
+    try {
+      timeline.value = await api.get(`/tracker/analytics/timeline/?grouping=${grouping}`)
+    } catch (e) {
+      if (isForbidden(e)) forbidden.value.timeline = true
+      else throw e
+    }
   }
 
   async function fetchSkills() {
-    const data = await api.get('/tracker/analytics/skills/')
-    skills.value = data
+    try {
+      skills.value = await api.get('/tracker/analytics/skills/')
+    } catch (e) {
+      if (isForbidden(e)) forbidden.value.skills = true
+      else throw e
+    }
   }
 
   async function fetchComparison(days = 30) {
-    const data = await api.get(`/tracker/analytics/compare-periods/?days=${days}`)
-    comparison.value = data
+    try {
+      comparison.value = await api.get(`/tracker/analytics/compare-periods/?days=${days}`)
+    } catch (e) {
+      if (isForbidden(e)) forbidden.value.comparison = true
+      else throw e
+    }
   }
 
   async function fetchPortfolio() {
-    const data = await api.get('/tracker/analytics/portfolio/')
-    portfolio.value = data
+    try {
+      portfolio.value = await api.get('/tracker/analytics/portfolio/')
+    } catch (e) {
+      if (isForbidden(e)) forbidden.value.portfolio = true
+      else throw e
+    }
   }
 
   async function fetchAll(grouping = 'month', days = 30) {
     loading.value = true
     error.value = null
+    resetForbidden()
     try {
       await Promise.all([
         fetchOverview(),
@@ -62,6 +101,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     portfolio,
     loading,
     error,
+    forbidden,
     fetchOverview,
     fetchTimeline,
     fetchSkills,

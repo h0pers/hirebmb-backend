@@ -15,4 +15,5 @@ class PriceSerializer(serializers.ModelSerializer):
             "unit_amount",
             "recurring_interval",
             "recurring_interval_count",
+            "trial_period_days",
         ]

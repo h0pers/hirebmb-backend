@@ -6,11 +6,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers, status
 
-from .serializers import (
-    PromotionChatSerializer,
-    PromotionGenerateSerializer,
-    PromotionRewriteSerializer,
-)
+from .serializers import ChatDetailSerializer, ChatSerializer, SendMessageSerializer
 
 _TAGS = ["AI"]
 
@@ -23,25 +19,10 @@ _SSE_FORMAT = (
     "```\n\n"
 )
 
-_sse_stream = OpenApiResponse(
-    description=(
-        f"{_SSE_FORMAT}"
-        "Event types:\n"
-        '- `chunk` — incremental token: `{"delta": "..."}` \n'
-        "- `done` — stream finished: `{}` \n"
-        '- `error` — unrecoverable error: `{"detail": "..."}` \n'
-    ),
-    response=inline_serializer(
-        "SSEStream",
-        fields={"delta": serializers.CharField(required=False)},
-    ),
-)
-
 _sse_chat_stream = OpenApiResponse(
     description=(
         f"{_SSE_FORMAT}"
         "Event types:\n"
-        '- `meta` — sent first: `{"conversation_id": "<uuid>"}` \n'
         '- `chunk` — incremental token: `{"delta": "..."}` \n'
         "- `done` — stream finished: `{}` \n"
         '- `error` — unrecoverable error: `{"detail": "..."}` \n'
@@ -49,58 +30,39 @@ _sse_chat_stream = OpenApiResponse(
     response=inline_serializer(
         "SSEChatStream",
         fields={
-            "conversation_id": serializers.UUIDField(required=False),
             "delta": serializers.CharField(required=False),
         },
     ),
 )
 
-promotion_generate_schema = extend_schema_view(
-    post=extend_schema(
-        summary="Generate promotion document",
+chat_viewset_schema = extend_schema_view(
+    list=extend_schema(
+        summary="List chats",
+        tags=_TAGS,
+        responses={status.HTTP_200_OK: ChatSerializer(many=True)},
+    ),
+    create=extend_schema(
+        summary="Create chat",
+        tags=_TAGS,
+        responses={status.HTTP_201_CREATED: ChatSerializer},
+    ),
+    retrieve=extend_schema(
+        summary="Get chat with messages",
+        tags=_TAGS,
+        responses={status.HTTP_200_OK: ChatDetailSerializer},
+    ),
+    destroy=extend_schema(
+        summary="Delete chat",
+        tags=_TAGS,
+        responses={status.HTTP_204_NO_CONTENT: None},
+    ),
+    message=extend_schema(
+        summary="Send message",
         description=(
-            "Generates a promotion document or self-review narrative from the user's "
-            "achievements. Streams the result token-by-token via Server-Sent Events."
+            "Send a message to the chat and stream the AI reply token-by-token via SSE."
         ),
         tags=_TAGS,
-        request=PromotionGenerateSerializer,
-        responses={
-            status.HTTP_200_OK: _sse_stream,
-            status.HTTP_400_BAD_REQUEST: OpenApiResponse(description="Invalid input"),
-        },
-    )
-)
-
-promotion_rewrite_schema = extend_schema_view(
-    post=extend_schema(
-        summary="Rewrite text with AI",
-        description=(
-            "Rewrites or improves a piece of text using AI. "
-            "An optional instruction controls the rewrite style. "
-            "Streams the result token-by-token via Server-Sent Events."
-        ),
-        tags=_TAGS,
-        request=PromotionRewriteSerializer,
-        responses={
-            status.HTTP_200_OK: _sse_stream,
-            status.HTTP_400_BAD_REQUEST: OpenApiResponse(description="Invalid input"),
-        },
-    )
-)
-
-promotion_chat_schema = extend_schema_view(
-    post=extend_schema(
-        summary="Chat with AI promotion assistant",
-        description=(
-            "Chat-style endpoint for iteratively drafting and refining promotion content. "
-            "Pass `conversation_id` from a previous response to continue an existing conversation. "
-            "Streams the reply token-by-token via Server-Sent Events."
-        ),
-        tags=_TAGS,
-        request=PromotionChatSerializer,
-        responses={
-            status.HTTP_200_OK: _sse_chat_stream,
-            status.HTTP_400_BAD_REQUEST: OpenApiResponse(description="Invalid input"),
-        },
-    )
+        request=SendMessageSerializer,
+        responses={status.HTTP_200_OK: _sse_chat_stream},
+    ),
 )

@@ -2,6 +2,12 @@
 Production environment settings.
 """
 
+import sentry_sdk
+from sentry_sdk.integrations.celery import CeleryIntegration
+from sentry_sdk.integrations.django import DjangoIntegration
+from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.redis import RedisIntegration
+
 from website.settings import env
 
 # Debug mode disabled
@@ -40,3 +46,23 @@ LOGGING["loggers"]["django.request"] = {
 }
 
 DJANGO_VITE["default"]["dev_mode"] = DEBUG
+
+sentry_sdk.init(
+    dsn=env.str("SENTRY_DSN"),  # required - raises at startup if missing
+    environment="production",
+    integrations=[
+        DjangoIntegration(
+            middleware_spans=True,
+            cache_spans=True,
+        ),
+        RedisIntegration(),
+        CeleryIntegration(),
+        LoggingIntegration(
+            level=None,  # breadcrumbs from all log levels
+            event_level=None,  # don't auto-create Sentry events from logs
+        ),
+    ],
+    traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.1),
+    send_default_pii=True,  # intentional: attaches user id/email to events
+    enable_logs=True,
+)

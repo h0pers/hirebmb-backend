@@ -21,6 +21,10 @@ class StripeCustomer(TimestampModel):
         db_index=True,
         help_text=_("Stripe customer identifier"),
     )
+    has_used_trial = models.BooleanField(
+        default=False,
+        help_text=_("Set once this customer has ever had a trialing subscription."),
+    )
 
     def __str__(self) -> str:
         return f"{self.user} ({self.stripe_customer_id})"

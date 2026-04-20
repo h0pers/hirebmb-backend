@@ -52,7 +52,9 @@ class StripeAPIView(GenericAPIView):
 class ProductListView(ListAPIView):
     permission_classes = [AllowAny]
     serializer_class = ProductSerializer
-    queryset = Product.objects.filter(is_active=True).prefetch_related("prices")
+    queryset = Product.active_objects.prefetch_related(
+        "prices", "productfeature_set__feature"
+    )
 
 
 @checkout_schema

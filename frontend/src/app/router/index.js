@@ -8,16 +8,6 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
-    path: '/login',
-    component: () => import('@/app/views/auth/LoginView.vue'),
-    meta: { guestOnly: true },
-  },
-  {
-    path: '/signup',
-    component: () => import('@/app/views/auth/SignupView.vue'),
-    meta: { guestOnly: true },
-  },
-  {
     path: '/account',
     component: () => import('@/app/views/AccountView.vue'),
     meta: { requiresAuth: true },
@@ -43,12 +33,44 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
-    path: '/logout',
-    component: () => import('@/app/views/auth/LogoutView.vue'),
-  },
-  {
-    path: '/auth/callback/google',
-    component: () => import('@/app/views/auth/GoogleCallbackView.vue'),
+    path: '/',
+    component: () => import('@/app/views/auth/AuthLayout.vue'),
+    children: [
+      {
+        path: 'login',
+        component: () => import('@/app/views/auth/LoginView.vue'),
+        meta: { guestOnly: true },
+      },
+      {
+        path: 'signup',
+        component: () => import('@/app/views/auth/SignupView.vue'),
+        meta: { guestOnly: true },
+      },
+      {
+        path: 'signup/confirm',
+        component: () => import('@/app/views/auth/SignupConfirmView.vue'),
+      },
+      {
+        path: 'password-reset',
+        component: () => import('@/app/views/auth/PasswordResetView.vue'),
+      },
+      {
+        path: 'password-reset/confirm',
+        component: () => import('@/app/views/auth/PasswordResetConfirmView.vue'),
+      },
+      {
+        path: 'logout',
+        component: () => import('@/app/views/auth/LogoutView.vue'),
+      },
+      {
+        path: 'auth/verify-email',
+        component: () => import('@/app/views/auth/VerifyEmailView.vue'),
+      },
+      {
+        path: 'auth/callback/google',
+        component: () => import('@/app/views/auth/GoogleCallbackView.vue'),
+      },
+    ],
   },
 ]
 
@@ -66,7 +88,7 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    return { path: '/login' }
+    return { path: '/login', query: { next: to.fullPath } }
   }
 
   if (to.meta.guestOnly && auth.isAuthenticated) {

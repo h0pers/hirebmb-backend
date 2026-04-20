@@ -18,9 +18,9 @@ class StripeCustomerService:
             user=user,
         )
 
-    @staticmethod
-    def sync_customer_with_user(user: AbstractUser):
-        stripe_customer, created = StripeCustomerService.get_or_create_customer(user)
+    @classmethod
+    def sync_customer_with_user(cls, user: AbstractUser):
+        stripe_customer, created = cls.get_or_create_customer(user)
         if not created:
             stripe.Customer.modify(
                 stripe_customer.stripe_customer_id,
@@ -39,6 +39,15 @@ class StripeCustomerService:
             return StripeCustomer.objects.get(user=user), False
         except StripeCustomer.DoesNotExist:
             return StripeCustomerService.create_customer(user), True
+
+    @staticmethod
+    def mark_trial_used(user: AbstractUser) -> None:
+        user.stripe_customer.has_used_trial = True
+        user.stripe_customer.save(update_fields=["has_used_trial"])
+
+    @staticmethod
+    def is_trial_eligible(user: AbstractUser) -> bool:
+        return not user.stripe_customer.has_used_trial
 
     @staticmethod
     def get_active_subscription(user: AbstractUser) -> Subscription | None:

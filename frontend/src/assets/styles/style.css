@@ -2,8 +2,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@source "../../website/apps/**/templates/**/*.html";
-@source "../../website/templates/**/*.html";
+@source "../../../../website/apps/**/templates/**/*.html";
+@source "../../../../website/templates/**/*.html";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -200,6 +200,16 @@
   cursor: grabbing !important;
 }
 
+
+.trial-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #d97706;
+  letter-spacing: 0.02em;
+}
 
 @layer components {
   .btn {

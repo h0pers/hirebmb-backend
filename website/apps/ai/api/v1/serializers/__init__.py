@@ -1,1 +1,13 @@
-from .promotion import *  # noqa: F403
+from .chat import (
+    ChatDetailSerializer,
+    ChatSerializer,
+    MessageSerializer,
+    SendMessageSerializer,
+)
+
+__all__ = [
+    "ChatDetailSerializer",
+    "ChatSerializer",
+    "MessageSerializer",
+    "SendMessageSerializer",
+]

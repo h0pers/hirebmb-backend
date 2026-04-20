@@ -19,7 +19,7 @@ import {
 const store = useAuthStore()
 
 const user = computed(() => ({
-  name: store.user?.name || 'User',
+  name: store.displayName,
   email: store.user?.email || '',
   avatar: '',
 }))

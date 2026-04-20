@@ -16,11 +16,13 @@ import {
   IconCheck,
   IconClock,
   IconLoader2,
+  IconLock,
   IconListTree,
   IconDots,
   IconTrash,
   IconCalendar,
 } from '@tabler/icons-vue'
+import { RouterLink } from 'vue-router'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
 import AchievementCard from '@/components/AchievementCard.vue'
@@ -397,16 +399,27 @@ async function handleDelete(id) {
             class="flex items-center gap-4 px-5 py-2.5 border-b border-white/[0.06] shrink-0 text-xs text-muted-foreground"
           >
             <span class="font-medium text-foreground">{{ stats.total }} achievements</span>
-            <span class="text-white/20">·</span>
-            <span class="inline-flex items-center gap-1 text-emerald-400">
-              <IconCheck class="size-3" />{{ stats.completed }} done
-            </span>
-            <span v-if="stats.in_progress" class="text-white/20">·</span>
-            <span v-if="stats.in_progress" class="inline-flex items-center gap-1 text-blue-400">
-              {{ stats.in_progress }} in progress
-            </span>
-            <span class="text-white/20">·</span>
-            <span class="inline-flex items-center gap-1"> <IconClock class="size-3" />{{ stats.draft }} draft </span>
+            <template v-if="analytics.forbidden.overview">
+              <span class="text-white/20">·</span>
+              <RouterLink
+                to="/billing"
+                class="inline-flex items-center gap-1 text-yellow-400 hover:text-yellow-300 transition-colors"
+              >
+                <IconLock class="size-3" />Upgrade for insights
+              </RouterLink>
+            </template>
+            <template v-else-if="!analytics.forbidden.overview">
+              <span class="text-white/20">·</span>
+              <span class="inline-flex items-center gap-1 text-emerald-400">
+                <IconCheck class="size-3" />{{ stats.completed }} done
+              </span>
+              <span v-if="stats.in_progress" class="text-white/20">·</span>
+              <span v-if="stats.in_progress" class="inline-flex items-center gap-1 text-blue-400">
+                {{ stats.in_progress }} in progress
+              </span>
+              <span class="text-white/20">·</span>
+              <span class="inline-flex items-center gap-1"> <IconClock class="size-3" />{{ stats.draft }} draft </span>
+            </template>
             <div class="ml-auto flex items-center gap-0.5">
               <button
                 v-for="[mode, icon, title] in [
@@ -439,18 +452,6 @@ async function handleDelete(id) {
             <!-- ── Grouped (default) ──────────────────────────────── -->
             <ScrollArea v-if="viewMode === 'grouped'" class="flex-1 min-h-0">
               <div class="max-w-2xl mx-auto px-4 pb-8 pt-5 flex flex-col gap-8">
-                <!-- Full empty state -->
-                <div
-                  v-if="timeline.events.length === 0 && stats.total === 0 && !newEventDraft"
-                  class="flex flex-col items-center justify-center gap-4 py-24 text-muted-foreground"
-                >
-                  <IconTrophy class="size-12 opacity-20" />
-                  <div class="text-center">
-                    <p class="text-sm font-medium">Start building your career story</p>
-                    <p class="text-xs mt-1 opacity-60">Add a position, then log wins inside it.</p>
-                  </div>
-                  <Button size="sm" @click="startNewEvent"> <IconPlus class="size-4" /> Add first position </Button>
-                </div>
 
                 <!-- Add position CTA / inline draft form -->
                 <button
