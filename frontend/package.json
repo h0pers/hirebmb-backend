@@ -23,6 +23,7 @@
     "clsx": "^2.1.1",
     "lucide-vue-next": "^0.577.0",
     "pinia": "^3.0.4",
+    "posthog-js": "^1.369.3",
     "reka-ui": "^2.9.3",
     "tailwind-merge": "^3.5.0",
     "vee-validate": "^4.15.1",

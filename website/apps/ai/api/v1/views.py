@@ -1,70 +1,68 @@
-from adrf.views import APIView
+import posthog
+from adrf import mixins
+from adrf.viewsets import GenericViewSet
+from anthropic import APIError as AnthropicAPIError
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 
-from apps.core.sse import ServerSentEventResponse, sse_chunk, sse_done, sse_meta
+from apps.ai.models import Chat
+from apps.ai.services.ai_service import AIService
+from apps.ai.services.context_service import ContextService
+from apps.core.sse import ServerSentEventResponse, sse_chunk, sse_done, sse_error
+from apps.payments.api.v1.permissions import CanUseAI
 
-from .schema import (
-    promotion_chat_schema,
-    promotion_generate_schema,
-    promotion_rewrite_schema,
-)
-from .serializers import (
-    PromotionChatSerializer,
-    PromotionGenerateSerializer,
-    PromotionRewriteSerializer,
-)
+from .schema import chat_viewset_schema
+from .serializers import ChatDetailSerializer, ChatSerializer, SendMessageSerializer
 
 
-@promotion_generate_schema
-class PromotionGenerateView(APIView):
-    """Generate a promotion document / self-review from achievements via SSE."""
+@chat_viewset_schema
+class ChatViewSet(
+    mixins.ListModelMixin,
+    mixins.CreateModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.DestroyModelMixin,
+    GenericViewSet,
+):
+    def get_permissions(self):
+        if self.action in ("create", "message"):
+            return [IsAuthenticated(), CanUseAI()]
+        return [IsAuthenticated()]
 
-    permission_classes = [IsAuthenticated]
+    def get_queryset(self):
+        return Chat.objects.filter(user=self.request.user)
 
-    async def post(self, request):
-        serializer = PromotionGenerateSerializer(data=request.data)
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return ChatDetailSerializer
+        if self.action == "message":
+            return SendMessageSerializer
+        return ChatSerializer
+
+    async def perform_acreate(self, serializer):
+        await serializer.asave(user=self.request.user)
+
+    @action(detail=True, methods=["post"], url_path="message")
+    async def message(self, request, **kwargs):
+        chat = await self.aget_object()
+
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        user_message = serializer.validated_data["message"]
+        posthog.capture("ai_message_sent", distinct_id=str(request.user.pk))
+
+        if not chat.title:
+            chat.title = user_message[:60]
+            await chat.asave(update_fields=["title", "updated_at"])
+
+        system_prompt = await ContextService.build_system_prompt(request.user)
 
         async def stream():
-            # TODO: call AI service, yield token chunks
-            yield sse_chunk("")
-            yield sse_done()
-
-        return ServerSentEventResponse(stream())
-
-
-@promotion_rewrite_schema
-class PromotionRewriteView(APIView):
-    """Rewrite or improve a piece of text using AI via SSE."""
-
-    permission_classes = [IsAuthenticated]
-
-    async def post(self, request):
-        serializer = PromotionRewriteSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        async def stream():
-            # TODO: call AI service, yield token chunks
-            yield sse_chunk("")
-            yield sse_done()
-
-        return ServerSentEventResponse(stream())
-
-
-@promotion_chat_schema
-class PromotionChatView(APIView):
-    """Chat-style SSE endpoint for iterating on promotion content."""
-
-    permission_classes = [IsAuthenticated]
-
-    async def post(self, request):
-        serializer = PromotionChatSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        async def stream():
-            # TODO: call AI service, manage conversation history, yield token chunks
-            yield sse_meta(conversation_id=None)
-            yield sse_chunk("")
+            try:
+                service = AIService()
+                async for delta in service.chat(system_prompt, chat, user_message):
+                    yield sse_chunk(delta)
+            except AnthropicAPIError:
+                yield sse_error("AI service error. Please try again.")
             yield sse_done()
 
         return ServerSentEventResponse(stream())

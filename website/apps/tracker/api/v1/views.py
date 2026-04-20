@@ -1,5 +1,6 @@
 import asyncio
 
+import posthog
 from adrf.views import APIView as AsyncAPIView
 from rest_framework import status
 from rest_framework.decorators import action
@@ -17,6 +18,16 @@ from apps.core.sse import (
     sse_done,
     sse_error,
     sse_meta,
+)
+from apps.payments.api.v1.permissions import (
+    AchievementQuotaPermission,
+    CanGenerateReport,
+    CanUploadDocuments,
+    CanViewAnalyticsComparison,
+    CanViewAnalyticsOverview,
+    CanViewAnalyticsPortfolio,
+    CanViewAnalyticsSkills,
+    CanViewAnalyticsTimeline,
 )
 from apps.tracker.api.v1.filters import AchievementFilterSet, CareerEventFilterSet
 from apps.tracker.api.v1.schema import (
@@ -66,7 +77,11 @@ from apps.tracker.tasks import REPORT_CHANNEL, generate_report_snapshot
 @achievement_schema
 class AchievementViewSet(ModelViewSet):
     filterset_class = AchievementFilterSet
-    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [IsAuthenticated(), AchievementQuotaPermission()]
+        return [IsAuthenticated()]
 
     def get_queryset(self):
         return self.request.user.tracker_achievements.all()
@@ -75,6 +90,14 @@ class AchievementViewSet(ModelViewSet):
         if self.action == "reorder":
             return AchievementReorderSerializer
         return AchievementSerializer
+
+    def perform_create(self, serializer):
+        achievement = serializer.save()
+        posthog.capture(
+            "achievement_created",
+            distinct_id=str(self.request.user.pk),
+            properties={"type": achievement.type},
+        )
 
     @action(detail=False, methods=["post"], url_path="reorder")
     def reorder(self, request):
@@ -116,7 +139,11 @@ class AchievementLinkViewSet(ModelViewSet):
 @achievement_document_schema
 class AchievementDocumentViewSet(ModelViewSet):
     parser_classes = [MultiPartParser, FormParser]
-    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [IsAuthenticated(), CanUploadDocuments()]
+        return [IsAuthenticated()]
 
     def get_queryset(self):
         return AchievementDocument.objects.filter(
@@ -145,6 +172,8 @@ class CareerEventViewSet(ModelViewSet):
 
 
 class AnalyticsOverviewView(APIView):
+    permission_classes = [IsAuthenticated, CanViewAnalyticsOverview]
+
     @analytics_overview_schema
     def get(self, request, *args, **kwargs):
         user = request.user
@@ -154,6 +183,8 @@ class AnalyticsOverviewView(APIView):
 
 
 class AnalyticsSkillsView(APIView):
+    permission_classes = [IsAuthenticated, CanViewAnalyticsSkills]
+
     @analytics_skills_schema
     def get(self, request, *args, **kwargs):
         user = request.user
@@ -163,6 +194,8 @@ class AnalyticsSkillsView(APIView):
 
 
 class AnalyticsTimelineView(APIView):
+    permission_classes = [IsAuthenticated, CanViewAnalyticsTimeline]
+
     @analytics_timeline_schema
     def get(self, request, *args, **kwargs):
         user = request.user
@@ -175,6 +208,8 @@ class AnalyticsTimelineView(APIView):
 
 
 class AnalyticsPortfolioView(APIView):
+    permission_classes = [IsAuthenticated, CanViewAnalyticsPortfolio]
+
     @analytics_portfolio_schema
     def get(self, request, *args, **kwargs):
         user = request.user
@@ -186,6 +221,8 @@ class AnalyticsPortfolioView(APIView):
 
 
 class AnalyticsPeriodComparisonView(APIView):
+    permission_classes = [IsAuthenticated, CanViewAnalyticsComparison]
+
     @analytics_period_comparison_schema
     def get(self, request, *args, **kwargs):
         user = request.user
@@ -199,7 +236,10 @@ class AnalyticsPeriodComparisonView(APIView):
 
 @report_schema
 class ReportViewSet(ModelViewSet):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        if self.action in ("create", "regenerate"):
+            return [IsAuthenticated(), CanGenerateReport()]
+        return [IsAuthenticated()]
 
     def get_queryset(self):
         return Report.objects.filter(user=self.request.user)
@@ -215,6 +255,7 @@ class ReportViewSet(ModelViewSet):
 
     def perform_create(self, serializer):
         report = serializer.save(status=Report.Status.GENERATING)
+        posthog.capture("report_generated", distinct_id=str(self.request.user.pk))
         generate_report_snapshot.delay(report_id=str(report.pk))
 
     @action(detail=True, methods=["post"], url_path="regenerate")
@@ -237,7 +278,7 @@ class ReportStreamView(AsyncAPIView):
     immediately without opening a Redis subscription.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanGenerateReport]
     renderer_classes = [ServerSentEventRenderer]
 
     async def get(self, request, pk):
