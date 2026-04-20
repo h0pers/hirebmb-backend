@@ -105,7 +105,10 @@ export const useAchievementsStore = defineStore('achievements', () => {
     // Update in-place in whichever section currently holds this item
     for (const s of Object.values(sectionState.value)) {
       const si = s.items.findIndex((a) => a.id === id)
-      if (si !== -1) { s.items[si] = updated; break }
+      if (si !== -1) {
+        s.items[si] = updated
+        break
+      }
     }
     return updated
   }
@@ -115,7 +118,10 @@ export const useAchievementsStore = defineStore('achievements', () => {
     items.value = items.value.filter((a) => a.id !== id)
     for (const s of Object.values(sectionState.value)) {
       const si = s.items.findIndex((a) => a.id === id)
-      if (si !== -1) { s.items.splice(si, 1); break }
+      if (si !== -1) {
+        s.items.splice(si, 1)
+        break
+      }
     }
   }
 

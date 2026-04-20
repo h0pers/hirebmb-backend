@@ -163,7 +163,9 @@ function registerSentinel(el, key) {
   sentinelObservers.delete(key)
   if (!el) return
   const obs = new IntersectionObserver(
-    ([entry]) => { if (entry.isIntersecting) store.loadMoreSection(key, currentFilters()) },
+    ([entry]) => {
+      if (entry.isIntersecting) store.loadMoreSection(key, currentFilters())
+    },
     { rootMargin: '120px' },
   )
   obs.observe(el)
@@ -452,7 +454,6 @@ async function handleDelete(id) {
             <!-- ── Grouped (default) ──────────────────────────────── -->
             <ScrollArea v-if="viewMode === 'grouped'" class="flex-1 min-h-0">
               <div class="max-w-2xl mx-auto px-4 pb-8 pt-5 flex flex-col gap-8">
-
                 <!-- Add position CTA / inline draft form -->
                 <button
                   v-if="!newEventDraft && !hasActiveFilters"
@@ -744,7 +745,13 @@ async function handleDelete(id) {
                           :move="onDragMove"
                           :data-section-id="sectionKey(event.id)"
                           class="flex flex-col gap-3 rounded-lg transition-all duration-150"
-                          :class="isDragging && dragOverKey === sectionKey(event.id) ? 'min-h-20' : sectionList(event.id).length ? 'min-h-10' : ''"
+                          :class="
+                            isDragging && dragOverKey === sectionKey(event.id)
+                              ? 'min-h-20'
+                              : sectionList(event.id).length
+                                ? 'min-h-10'
+                                : ''
+                          "
                           @start="onDragStart"
                           @end="onDragEnd"
                           @change="onSectionChange(event.id, $event)"
@@ -980,6 +987,99 @@ async function handleDelete(id) {
             <Button size="sm" class="w-full gap-1.5" @click="openNew()"> <IconPlus class="size-4" /> Log win </Button>
           </div>
           <ScrollArea class="flex-1 min-h-0">
+            <div class="p-4 flex flex-col gap-4">
+              <div class="relative">
+                <IconSearch
+                  class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
+                />
+                <Input v-model="search" placeholder="Search achievements..." class="pl-8" />
+              </div>
+              <div class="flex flex-col gap-2">
+                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Type</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="opt in typeOptions"
+                    :key="opt.value"
+                    class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                    :class="
+                      typeFilter === opt.value
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
+                    "
+                    @click="typeFilter = opt.value"
+                  >
+                    {{ opt.label }}
+                  </button>
+                </div>
+              </div>
+              <div class="flex flex-col gap-2">
+                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Status</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="s in STATUS_OPTIONS"
+                    :key="s.value"
+                    class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                    :class="
+                      statusFilter === s.value
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
+                    "
+                    @click="statusFilter = s.value"
+                  >
+                    {{ s.label }}
+                  </button>
+                </div>
+              </div>
+              <div class="flex flex-col gap-2">
+                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Sort</span>
+                <Select v-model="sortBy">
+                  <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="opt in SORT_OPTIONS" :key="opt.value" :value="opt.value">{{
+                      opt.label
+                    }}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </ScrollArea>
+          <div class="p-4 border-t border-border mt-auto">
+            <Button variant="outline" size="sm" class="w-full gap-2">
+              <IconDownload class="size-4" /> Export PDF
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile filter button -->
+      <button
+        class="fixed bottom-6 right-6 z-50 lg:hidden size-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center"
+        @click="mobileFiltersOpen = !mobileFiltersOpen"
+      >
+        <IconX v-if="mobileFiltersOpen" class="size-5" />
+        <IconAdjustments v-else class="size-5" />
+      </button>
+      <div
+        v-if="mobileFiltersOpen"
+        class="fixed inset-0 z-40 bg-black/50 lg:hidden"
+        @click="mobileFiltersOpen = false"
+      />
+      <div
+        v-show="mobileFiltersOpen"
+        class="fixed inset-y-0 right-0 z-50 w-80 bg-card border-l border-border flex flex-col lg:hidden"
+      >
+        <div class="p-4 border-b border-border flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-medium">Achievements</span>
+            <span class="text-xs text-muted-foreground bg-secondary rounded-full px-2 py-0.5 font-mono"
+              >{{ filteredAchievements.length }}/{{ store.items.length }}</span
+            >
+          </div>
+          <Button size="sm" class="w-full gap-1.5" @click="openNewFromMobile">
+            <IconPlus class="size-4" /> Log win
+          </Button>
+        </div>
+        <ScrollArea class="flex-1 min-h-0">
           <div class="p-4 flex flex-col gap-4">
             <div class="relative">
               <IconSearch
@@ -1025,109 +1125,16 @@ async function handleDelete(id) {
             </div>
             <div class="flex flex-col gap-2">
               <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Sort</span>
-              <Select v-model="sortBy">
-                <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem v-for="opt in SORT_OPTIONS" :key="opt.value" :value="opt.value">{{
+              <Select v-model="sortBy"
+                ><SelectTrigger class="w-full"><SelectValue /></SelectTrigger
+                ><SelectContent
+                  ><SelectItem v-for="opt in SORT_OPTIONS" :key="opt.value" :value="opt.value">{{
                     opt.label
-                  }}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          </ScrollArea>
-          <div class="p-4 border-t border-border mt-auto">
-            <Button variant="outline" size="sm" class="w-full gap-2">
-              <IconDownload class="size-4" /> Export PDF
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Mobile filter button -->
-      <button
-        class="fixed bottom-6 right-6 z-50 lg:hidden size-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center"
-        @click="mobileFiltersOpen = !mobileFiltersOpen"
-      >
-        <IconX v-if="mobileFiltersOpen" class="size-5" />
-        <IconAdjustments v-else class="size-5" />
-      </button>
-      <div
-        v-if="mobileFiltersOpen"
-        class="fixed inset-0 z-40 bg-black/50 lg:hidden"
-        @click="mobileFiltersOpen = false"
-      />
-      <div
-        v-show="mobileFiltersOpen"
-        class="fixed inset-y-0 right-0 z-50 w-80 bg-card border-l border-border flex flex-col lg:hidden"
-      >
-        <div class="p-4 border-b border-border flex flex-col gap-3">
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-medium">Achievements</span>
-            <span class="text-xs text-muted-foreground bg-secondary rounded-full px-2 py-0.5 font-mono"
-              >{{ filteredAchievements.length }}/{{ store.items.length }}</span
-            >
-          </div>
-          <Button size="sm" class="w-full gap-1.5" @click="openNewFromMobile">
-            <IconPlus class="size-4" /> Log win
-          </Button>
-        </div>
-        <ScrollArea class="flex-1 min-h-0">
-        <div class="p-4 flex flex-col gap-4">
-          <div class="relative">
-            <IconSearch
-              class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
-            />
-            <Input v-model="search" placeholder="Search achievements..." class="pl-8" />
-          </div>
-          <div class="flex flex-col gap-2">
-            <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Type</span>
-            <div class="flex flex-wrap gap-1.5">
-              <button
-                v-for="opt in typeOptions"
-                :key="opt.value"
-                class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer"
-                :class="
-                  typeFilter === opt.value
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
-                "
-                @click="typeFilter = opt.value"
+                  }}</SelectItem></SelectContent
+                ></Select
               >
-                {{ opt.label }}
-              </button>
             </div>
           </div>
-          <div class="flex flex-col gap-2">
-            <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Status</span>
-            <div class="flex flex-wrap gap-1.5">
-              <button
-                v-for="s in STATUS_OPTIONS"
-                :key="s.value"
-                class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer"
-                :class="
-                  statusFilter === s.value
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
-                "
-                @click="statusFilter = s.value"
-              >
-                {{ s.label }}
-              </button>
-            </div>
-          </div>
-          <div class="flex flex-col gap-2">
-            <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Sort</span>
-            <Select v-model="sortBy"
-              ><SelectTrigger class="w-full"><SelectValue /></SelectTrigger
-              ><SelectContent
-                ><SelectItem v-for="opt in SORT_OPTIONS" :key="opt.value" :value="opt.value">{{
-                  opt.label
-                }}</SelectItem></SelectContent
-              ></Select
-            >
-          </div>
-        </div>
         </ScrollArea>
         <div class="p-4 border-t border-border mt-auto">
           <Button variant="outline" size="sm" class="w-full gap-2"><IconDownload class="size-4" /> Export PDF</Button>

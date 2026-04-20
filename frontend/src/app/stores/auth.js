@@ -9,10 +9,11 @@ export const useAuthStore = defineStore('auth', () => {
   const _fetched = ref(false)
   const isAuthenticated = computed(() => user.value !== null)
   const isTrialEligible = computed(() => user.value?.is_trial_eligible ?? true)
-  const displayName = computed(() =>
-    [user.value?.first_name, user.value?.last_name].filter(Boolean).join(' ') ||
-    user.value?.email?.split('@')[0] ||
-    'User'
+  const displayName = computed(
+    () =>
+      [user.value?.first_name, user.value?.last_name].filter(Boolean).join(' ') ||
+      user.value?.email?.split('@')[0] ||
+      'User',
   )
 
   const socialAccounts = ref([])
@@ -104,11 +105,26 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    user, _fetched, isAuthenticated, isTrialEligible, displayName,
+    user,
+    _fetched,
+    isAuthenticated,
+    isTrialEligible,
+    displayName,
     socialAccounts,
-    fetchUser, login, signup, logout, googleCallback,
-    fetchSocialAccounts, disconnectSocialAccount, connectGoogle, startGoogleConnect,
-    resendVerification, passwordReset, passwordResetConfirm,
-    changeEmail, cancelEmailChange, verifyEmail,
+    fetchUser,
+    login,
+    signup,
+    logout,
+    googleCallback,
+    fetchSocialAccounts,
+    disconnectSocialAccount,
+    connectGoogle,
+    startGoogleConnect,
+    resendVerification,
+    passwordReset,
+    passwordResetConfirm,
+    changeEmail,
+    cancelEmailChange,
+    verifyEmail,
   }
 })

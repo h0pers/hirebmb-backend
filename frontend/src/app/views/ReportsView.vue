@@ -42,8 +42,12 @@ const form = ref({ title: '', period_start: '', period_end: '' })
 const activePreset = ref(null)
 const presetTitle = ref(null) // tracks title set by last preset; null = user edited manually
 
-function pad(n) { return String(n).padStart(2, '0') }
-function isoDate(y, m, d) { return `${y}-${pad(m)}-${pad(d)}` }
+function pad(n) {
+  return String(n).padStart(2, '0')
+}
+function isoDate(y, m, d) {
+  return `${y}-${pad(m)}-${pad(d)}`
+}
 
 function buildPresets() {
   const now = new Date()
@@ -56,8 +60,8 @@ function buildPresets() {
   }
 
   const recent = [
-    { label: 'Last 30 days',  start: daysAgo(30),  end: today, title: 'Last 30 Days' },
-    { label: 'Last 90 days',  start: daysAgo(90),  end: today, title: 'Last 90 Days' },
+    { label: 'Last 30 days', start: daysAgo(30), end: today, title: 'Last 30 Days' },
+    { label: 'Last 90 days', start: daysAgo(90), end: today, title: 'Last 90 Days' },
     { label: 'Last 6 months', start: daysAgo(180), end: today, title: 'Last 6 Months' },
   ]
 
@@ -85,8 +89,8 @@ function buildPresets() {
   }))
 
   return [
-    { group: 'Recent',    items: recent },
-    { group: 'Quarters',  items: quarters },
+    { group: 'Recent', items: recent },
+    { group: 'Quarters', items: quarters },
     { group: 'Full year', items: years },
   ]
 }
@@ -192,7 +196,9 @@ async function regenerateReport(id) {
 function fmtDate(d) {
   if (!d) return '-'
   return new Date(d + 'T00:00:00').toLocaleDateString('en-US', {
-    month: 'short', day: 'numeric', year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
   })
 }
 
@@ -214,7 +220,6 @@ onUnmounted(() => store.stopAll())
       <SiteHeader title="Reports" />
 
       <div class="flex flex-1 min-h-0">
-
         <!-- ── Left panel: list ── -->
         <!-- Mobile: hidden when a report is selected (detail takes full screen) -->
         <!-- Desktop: fixed width when detail is open, full width otherwise -->
@@ -267,11 +272,7 @@ onUnmounted(() => store.stopAll())
                 v-for="report in store.reports"
                 :key="report.id"
                 class="group w-full text-left rounded-lg px-3 py-3 transition-colors relative overflow-hidden"
-                :class="
-                  selectedId === report.id
-                    ? 'bg-accent'
-                    : 'hover:bg-muted/60'
-                "
+                :class="selectedId === report.id ? 'bg-accent' : 'hover:bg-muted/60'"
                 @click="selectReport(report)"
               >
                 <!-- Status accent bar -->
@@ -288,10 +289,7 @@ onUnmounted(() => store.stopAll())
                   <!-- Title + status -->
                   <div class="flex items-start gap-2 justify-between">
                     <p class="text-sm font-medium leading-snug truncate flex-1">{{ report.title }}</p>
-                    <span
-                      v-if="report.status === 'generating'"
-                      class="shrink-0 mt-0.5"
-                    >
+                    <span v-if="report.status === 'generating'" class="shrink-0 mt-0.5">
                       <IconLoader2 class="size-3.5 text-amber-400 animate-spin" />
                     </span>
                     <span v-else-if="report.status === 'failed'" class="shrink-0 mt-0.5">
@@ -304,7 +302,6 @@ onUnmounted(() => store.stopAll())
                     <IconCalendar class="size-3 shrink-0" />
                     {{ fmtDate(report.period_start) }} – {{ fmtDate(report.period_end) }}
                   </p>
-
                 </div>
               </button>
             </div>
@@ -395,12 +392,8 @@ onUnmounted(() => store.stopAll())
 
           <ScrollArea class="flex-1 min-h-0">
             <div class="p-4 md:p-6 space-y-6">
-
               <!-- Generating -->
-              <div
-                v-if="selected.status === 'generating'"
-                class="flex flex-col items-center gap-3 py-16 text-center"
-              >
+              <div v-if="selected.status === 'generating'" class="flex flex-col items-center gap-3 py-16 text-center">
                 <IconLoader2 class="size-8 animate-spin text-amber-400" />
                 <p class="text-sm font-medium text-amber-400">Generating snapshot...</p>
                 <p class="text-xs text-muted-foreground max-w-xs">
@@ -409,10 +402,7 @@ onUnmounted(() => store.stopAll())
               </div>
 
               <!-- Failed -->
-              <div
-                v-else-if="selected.status === 'failed'"
-                class="flex flex-col items-center gap-3 py-16 text-center"
-              >
+              <div v-else-if="selected.status === 'failed'" class="flex flex-col items-center gap-3 py-16 text-center">
                 <div class="size-12 rounded-2xl bg-destructive/10 flex items-center justify-center">
                   <IconAlertTriangle class="size-6 text-destructive" />
                 </div>
@@ -446,7 +436,9 @@ onUnmounted(() => store.stopAll())
                     </CardHeader>
                     <CardContent>
                       <div class="text-3xl font-bold tracking-tight">{{ selected.snapshot.summary.completed }}</div>
-                      <p class="mt-1 text-xs text-muted-foreground">{{ fmtRate(selected.snapshot.summary.completion_rate) }} rate</p>
+                      <p class="mt-1 text-xs text-muted-foreground">
+                        {{ fmtRate(selected.snapshot.summary.completion_rate) }} rate
+                      </p>
                     </CardContent>
                   </Card>
 
@@ -470,7 +462,11 @@ onUnmounted(() => store.stopAll())
                     </CardHeader>
                     <CardContent>
                       <div class="text-3xl font-bold tracking-tight">
-                        {{ selected.snapshot.summary.avg_completion_time_days != null ? selected.snapshot.summary.avg_completion_time_days.toFixed(1) + 'd' : '-' }}
+                        {{
+                          selected.snapshot.summary.avg_completion_time_days != null
+                            ? selected.snapshot.summary.avg_completion_time_days.toFixed(1) + 'd'
+                            : '-'
+                        }}
                       </div>
                       <p class="mt-1 text-xs text-muted-foreground">To complete</p>
                     </CardContent>
@@ -543,7 +539,9 @@ onUnmounted(() => store.stopAll())
                               <IconTrophy class="size-3.5 mt-0.5 shrink-0 text-muted-foreground/40" />
                               <div class="min-w-0 flex-1">
                                 <p class="text-sm leading-snug">{{ ach.name }}</p>
-                                <p v-if="ach.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-2">{{ ach.description }}</p>
+                                <p v-if="ach.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                                  {{ ach.description }}
+                                </p>
                                 <div class="flex flex-wrap gap-1 mt-1">
                                   <span
                                     v-for="tag in ach.tags"
@@ -603,7 +601,9 @@ onUnmounted(() => store.stopAll())
                           <IconTrophy class="size-3.5 mt-0.5 shrink-0 text-muted-foreground/40" />
                           <div class="min-w-0 flex-1">
                             <p class="text-sm leading-snug">{{ ach.name }}</p>
-                            <p v-if="ach.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-2">{{ ach.description }}</p>
+                            <p v-if="ach.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                              {{ ach.description }}
+                            </p>
                           </div>
                           <span
                             v-if="ach.status === 'completed'"
@@ -626,11 +626,9 @@ onUnmounted(() => store.stopAll())
                   <p class="text-sm">No achievements found in this period.</p>
                 </div>
               </template>
-
             </div>
           </ScrollArea>
         </div>
-
       </div>
 
       <!-- ── Create sheet ── -->
@@ -638,14 +636,11 @@ onUnmounted(() => store.stopAll())
         <SheetContent side="right" class="w-full sm:max-w-md flex flex-col gap-0 p-0">
           <SheetHeader class="px-6 pt-6 pb-4 border-b border-border shrink-0">
             <SheetTitle>New Report</SheetTitle>
-            <SheetDescription>
-              Capture a snapshot of your achievements for a specific time period.
-            </SheetDescription>
+            <SheetDescription> Capture a snapshot of your achievements for a specific time period. </SheetDescription>
           </SheetHeader>
 
           <form class="flex flex-col flex-1 overflow-hidden" @submit.prevent="submitCreate">
             <div class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-
               <!-- Title -->
               <div class="space-y-1.5">
                 <Label for="report-title">Title</Label>
@@ -685,7 +680,9 @@ onUnmounted(() => store.stopAll())
               <!-- Grouped presets -->
               <div class="space-y-4">
                 <div v-for="group in presetGroups" :key="group.group" class="space-y-1.5">
-                  <p class="text-[11px] font-medium text-muted-foreground uppercase tracking-widest">{{ group.group }}</p>
+                  <p class="text-[11px] font-medium text-muted-foreground uppercase tracking-widest">
+                    {{ group.group }}
+                  </p>
                   <div class="grid grid-cols-2 gap-1.5">
                     <button
                       v-for="preset in group.items"
@@ -704,7 +701,6 @@ onUnmounted(() => store.stopAll())
                   </div>
                 </div>
               </div>
-
             </div>
 
             <!-- Footer -->
@@ -718,7 +714,6 @@ onUnmounted(() => store.stopAll())
           </form>
         </SheetContent>
       </Sheet>
-
     </SidebarInset>
   </SidebarProvider>
 </template>

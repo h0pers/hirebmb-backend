@@ -13,8 +13,12 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 const animState = ref('fusing')
 
 onMounted(() => {
-  setTimeout(() => { animState.value = 'exploding' }, 2200)
-  setTimeout(() => { animState.value = 'ready' }, 2900)
+  setTimeout(() => {
+    animState.value = 'exploding'
+  }, 2200)
+  setTimeout(() => {
+    animState.value = 'ready'
+  }, 2900)
 })
 
 // ─── Chat state ───────────────────────────────────────────────────────────────
@@ -122,7 +126,7 @@ async function sendMessage(text) {
   isThinking.value = true
   await scrollToBottom()
 
-  await new Promise(r => setTimeout(r, 700 + Math.random() * 600))
+  await new Promise((r) => setTimeout(r, 700 + Math.random() * 600))
 
   isThinking.value = false
   isStreaming.value = true
@@ -135,13 +139,17 @@ async function sendMessage(text) {
   await scrollToBottom()
 
   let cancelled = false
-  streamController = { cancel: () => { cancelled = true } }
+  streamController = {
+    cancel: () => {
+      cancelled = true
+    },
+  }
 
   for (let i = 0; i < response.length; i += 4) {
     if (cancelled) break
     messages.value[msgIndex].content += response.slice(i, i + 4)
     if (i % 20 === 0) await scrollToBottom()
-    await new Promise(r => setTimeout(r, 16))
+    await new Promise((r) => setTimeout(r, 16))
   }
 
   isStreaming.value = false
@@ -193,102 +201,103 @@ onMounted(() => {
       <SiteHeader title="AI Promotion Writer" />
 
       <div class="flex flex-col flex-1 min-h-0">
-
         <!-- Empty state: outside ScrollArea so h-full works in flex context -->
         <div v-if="isEmpty" class="flex-1 flex flex-col items-center justify-center px-4 pb-20 md:pb-28">
-
-            <!-- Bomb + explosion stage -->
-            <div class="relative flex items-center justify-center mb-8" style="width:160px;height:160px">
-
-              <!-- Shockwave rings (exploding phase) -->
-              <div v-if="animState === 'exploding'" class="absolute inset-0 flex items-center justify-center">
-                <div class="shockwave ring-1" />
-                <div class="shockwave ring-2" />
-                <div class="shockwave ring-3" />
-              </div>
-
-              <!-- Explosion flash -->
-              <div v-if="animState === 'exploding'" class="flash absolute inset-0 flex items-center justify-center">
-                <div class="flash-core" />
-              </div>
-
-              <!-- Particles (exploding phase) -->
-              <template v-if="animState === 'exploding'">
-                <div v-for="i in 12" :key="i" class="particle absolute" :style="`--angle:${(i-1)*30}deg`" />
-                <div v-for="i in 8" :key="'s'+i" class="spark absolute" :style="`--angle:${(i-1)*45 + 15}deg`" />
-              </template>
-
-              <!-- Bomb (fusing + exploding entry) -->
-              <div
-                v-if="animState !== 'ready'"
-                class="bomb-wrap"
-                :class="animState === 'exploding' ? 'bomb-explode' : 'bomb-idle'"
-              >
-                <!-- Bomb body -->
-                <div class="bomb-body">
-                  <!-- Shine -->
-                  <div class="bomb-shine" />
-                  <!-- Fuse stem -->
-                  <div class="fuse-stem" />
-                  <!-- Fuse wire -->
-                  <svg class="fuse-wire" width="28" height="32" viewBox="0 0 28 32" fill="none">
-                    <path d="M14 0 C14 0, 4 8, 14 16 C24 24, 14 32, 14 32" stroke="#8B7355" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-                  </svg>
-                  <!-- Spark on fuse -->
-                  <div class="fuse-spark" :class="animState === 'fusing' ? 'spark-travel' : ''" />
-                </div>
-              </div>
-
-              <!-- Revealed logo (ready phase) -->
-              <div v-if="animState === 'ready'" class="logo-reveal flex flex-col items-center gap-2">
-                <div class="relative">
-                  <div class="size-16 rounded-2xl bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center">
-                    <span class="text-2xl font-black tracking-tighter">
-                      <span class="text-foreground">hire</span><span class="text-yellow-400">bmb</span>
-                    </span>
-                  </div>
-                  <div class="absolute -inset-2 rounded-3xl bg-yellow-400/8 blur-xl -z-10" />
-                </div>
-              </div>
-
+          <!-- Bomb + explosion stage -->
+          <div class="relative flex items-center justify-center mb-8" style="width: 160px; height: 160px">
+            <!-- Shockwave rings (exploding phase) -->
+            <div v-if="animState === 'exploding'" class="absolute inset-0 flex items-center justify-center">
+              <div class="shockwave ring-1" />
+              <div class="shockwave ring-2" />
+              <div class="shockwave ring-3" />
             </div>
 
-            <!-- Caption + suggestions (ready phase) -->
+            <!-- Explosion flash -->
+            <div v-if="animState === 'exploding'" class="flash absolute inset-0 flex items-center justify-center">
+              <div class="flash-core" />
+            </div>
+
+            <!-- Particles (exploding phase) -->
+            <template v-if="animState === 'exploding'">
+              <div v-for="i in 12" :key="i" class="particle absolute" :style="`--angle:${(i - 1) * 30}deg`" />
+              <div v-for="i in 8" :key="'s' + i" class="spark absolute" :style="`--angle:${(i - 1) * 45 + 15}deg`" />
+            </template>
+
+            <!-- Bomb (fusing + exploding entry) -->
             <div
-              v-if="animState === 'ready'"
-              class="suggestions-reveal flex flex-col items-center gap-6 w-full max-w-xl"
+              v-if="animState !== 'ready'"
+              class="bomb-wrap"
+              :class="animState === 'exploding' ? 'bomb-explode' : 'bomb-idle'"
             >
-              <div class="text-center">
-                <p class="text-base font-semibold tracking-tight">
-                  Your AI-powered <span class="text-yellow-400">promotion engine</span>
-                </p>
-                <p class="text-sm text-muted-foreground mt-1">
-                  Turn logged wins into compelling cases. Ask anything.
-                </p>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
-                <button
-                  v-for="(s, i) in suggestions"
-                  :key="s.label"
-                  class="suggestion-chip flex items-center gap-2.5 text-left px-4 py-3 rounded-xl border border-border bg-card hover:border-yellow-400/40 hover:bg-yellow-400/5 transition-all duration-150 group"
-                  :style="`animation-delay: ${i * 60}ms`"
-                  @click="sendMessage(s.label)"
-                >
-                  <span class="text-base shrink-0">{{ s.icon }}</span>
-                  <span class="text-sm text-muted-foreground group-hover:text-foreground transition-colors leading-snug">
-                    {{ s.label }}
-                  </span>
-                </button>
+              <!-- Bomb body -->
+              <div class="bomb-body">
+                <!-- Shine -->
+                <div class="bomb-shine" />
+                <!-- Fuse stem -->
+                <div class="fuse-stem" />
+                <!-- Fuse wire -->
+                <svg class="fuse-wire" width="28" height="32" viewBox="0 0 28 32" fill="none">
+                  <path
+                    d="M14 0 C14 0, 4 8, 14 16 C24 24, 14 32, 14 32"
+                    stroke="#8B7355"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    fill="none"
+                  />
+                </svg>
+                <!-- Spark on fuse -->
+                <div class="fuse-spark" :class="animState === 'fusing' ? 'spark-travel' : ''" />
               </div>
             </div>
 
-            <!-- Fusing caption -->
-            <p v-if="animState === 'fusing'" class="text-xs text-muted-foreground/40 mt-2 animate-pulse tracking-widest uppercase">
-              Loading...
-            </p>
-
+            <!-- Revealed logo (ready phase) -->
+            <div v-if="animState === 'ready'" class="logo-reveal flex flex-col items-center gap-2">
+              <div class="relative">
+                <div
+                  class="size-16 rounded-2xl bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center"
+                >
+                  <span class="text-2xl font-black tracking-tighter">
+                    <span class="text-foreground">hire</span><span class="text-yellow-400">bmb</span>
+                  </span>
+                </div>
+                <div class="absolute -inset-2 rounded-3xl bg-yellow-400/8 blur-xl -z-10" />
+              </div>
+            </div>
           </div>
+
+          <!-- Caption + suggestions (ready phase) -->
+          <div v-if="animState === 'ready'" class="suggestions-reveal flex flex-col items-center gap-6 w-full max-w-xl">
+            <div class="text-center">
+              <p class="text-base font-semibold tracking-tight">
+                Your AI-powered <span class="text-yellow-400">promotion engine</span>
+              </p>
+              <p class="text-sm text-muted-foreground mt-1">Turn logged wins into compelling cases. Ask anything.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+              <button
+                v-for="(s, i) in suggestions"
+                :key="s.label"
+                class="suggestion-chip flex items-center gap-2.5 text-left px-4 py-3 rounded-xl border border-border bg-card hover:border-yellow-400/40 hover:bg-yellow-400/5 transition-all duration-150 group"
+                :style="`animation-delay: ${i * 60}ms`"
+                @click="sendMessage(s.label)"
+              >
+                <span class="text-base shrink-0">{{ s.icon }}</span>
+                <span class="text-sm text-muted-foreground group-hover:text-foreground transition-colors leading-snug">
+                  {{ s.label }}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Fusing caption -->
+          <p
+            v-if="animState === 'fusing'"
+            class="text-xs text-muted-foreground/40 mt-2 animate-pulse tracking-widest uppercase"
+          >
+            Loading...
+          </p>
+        </div>
 
         <!-- Messages: in ScrollArea -->
         <ScrollArea v-else class="flex-1 min-h-0">
@@ -314,9 +323,15 @@ onMounted(() => {
 
             <!-- Thinking -->
             <div v-if="isThinking" class="message-enter px-4 py-2 flex items-center gap-1">
-              <span class="size-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style="animation-delay:0ms" />
-              <span class="size-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style="animation-delay:150ms" />
-              <span class="size-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style="animation-delay:300ms" />
+              <span class="size-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style="animation-delay: 0ms" />
+              <span
+                class="size-1.5 rounded-full bg-muted-foreground/50 animate-bounce"
+                style="animation-delay: 150ms"
+              />
+              <span
+                class="size-1.5 rounded-full bg-muted-foreground/50 animate-bounce"
+                style="animation-delay: 300ms"
+              />
             </div>
 
             <div ref="messagesEnd" />
@@ -326,7 +341,9 @@ onMounted(() => {
         <!-- Input -->
         <div class="shrink-0 border-t border-border bg-background/80 backdrop-blur-sm px-3 py-2 md:px-4 md:py-3">
           <div class="max-w-3xl mx-auto">
-            <div class="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 focus-within:border-yellow-400/40 transition-colors">
+            <div
+              class="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 focus-within:border-yellow-400/40 transition-colors"
+            >
               <textarea
                 ref="textarea"
                 v-model="input"
@@ -385,8 +402,8 @@ onMounted(() => {
   background: radial-gradient(circle at 35% 35%, #3a3a3a, #111);
   box-shadow:
     0 0 0 2px #222,
-    0 8px 32px rgba(0,0,0,0.6),
-    inset 0 -4px 8px rgba(0,0,0,0.4);
+    0 8px 32px rgba(0, 0, 0, 0.6),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.4);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -399,7 +416,7 @@ onMounted(() => {
   width: 20px;
   height: 12px;
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(255,255,255,0.18) 0%, transparent 80%);
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.18) 0%, transparent 80%);
   transform: rotate(-30deg);
 }
 
@@ -428,7 +445,9 @@ onMounted(() => {
   height: 8px;
   border-radius: 50%;
   background: radial-gradient(circle, #fff 20%, #facc15 50%, #f97316 80%, transparent);
-  box-shadow: 0 0 8px 4px #facc1580, 0 0 16px 6px #f9731640;
+  box-shadow:
+    0 0 8px 4px #facc1580,
+    0 0 16px 6px #f9731640;
   top: -38px;
   left: 50%;
   transform: translateX(-50%);
@@ -440,14 +459,43 @@ onMounted(() => {
 }
 
 @keyframes sparkTravel {
-  0%   { top: -38px; opacity: 0; transform: translateX(-50%) scale(0.5); }
-  5%   { opacity: 1; transform: translateX(-50%) scale(1); }
+  0% {
+    top: -38px;
+    opacity: 0;
+    transform: translateX(-50%) scale(0.5);
+  }
+  5% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
   /* travel along the fuse curve roughly */
-  25%  { top: -28px; left: calc(50% - 8px); opacity: 1; }
-  50%  { top: -20px; left: calc(50% + 6px); opacity: 1; }
-  75%  { top: -14px; left: calc(50% - 4px); opacity: 1; }
-  90%  { top: -11px; left: calc(50%);       opacity: 1; transform: translateX(-50%) scale(1.3); }
-  100% { top: -8px;  left: calc(50%);       opacity: 0; transform: translateX(-50%) scale(2); }
+  25% {
+    top: -28px;
+    left: calc(50% - 8px);
+    opacity: 1;
+  }
+  50% {
+    top: -20px;
+    left: calc(50% + 6px);
+    opacity: 1;
+  }
+  75% {
+    top: -14px;
+    left: calc(50% - 4px);
+    opacity: 1;
+  }
+  90% {
+    top: -11px;
+    left: calc(50%);
+    opacity: 1;
+    transform: translateX(-50%) scale(1.3);
+  }
+  100% {
+    top: -8px;
+    left: calc(50%);
+    opacity: 0;
+    transform: translateX(-50%) scale(2);
+  }
 }
 
 .bomb-idle {
@@ -455,8 +503,13 @@ onMounted(() => {
 }
 
 @keyframes bombBob {
-  0%, 100% { transform: translateY(0) rotate(-2deg); }
-  50%       { transform: translateY(-6px) rotate(2deg); }
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
 }
 
 .bomb-explode {
@@ -464,9 +517,18 @@ onMounted(() => {
 }
 
 @keyframes bombExplode {
-  0%   { transform: scale(1); opacity: 1; }
-  40%  { transform: scale(1.3); opacity: 1; }
-  100% { transform: scale(0); opacity: 0; }
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  40% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0);
+    opacity: 0;
+  }
 }
 
 /* ── Flash ─────────────────────────────────────────────────────────────────── */
@@ -476,15 +538,29 @@ onMounted(() => {
   height: 20px;
   border-radius: 50%;
   background: white;
-  box-shadow: 0 0 0 0 rgba(250,204,21,0.9);
+  box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.9);
   animation: flashBurst 0.5s ease-out forwards;
 }
 
 @keyframes flashBurst {
-  0%   { transform: scale(0);  opacity: 1;  box-shadow: 0 0 0 0 rgba(250,204,21,0.9); }
-  30%  { transform: scale(6);  opacity: 1;  box-shadow: 0 0 40px 30px rgba(249,115,22,0.6); }
-  70%  { transform: scale(10); opacity: 0.4; }
-  100% { transform: scale(14); opacity: 0; }
+  0% {
+    transform: scale(0);
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.9);
+  }
+  30% {
+    transform: scale(6);
+    opacity: 1;
+    box-shadow: 0 0 40px 30px rgba(249, 115, 22, 0.6);
+  }
+  70% {
+    transform: scale(10);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(14);
+    opacity: 0;
+  }
 }
 
 /* ── Shockwave rings ────────────────────────────────────────────────────────── */
@@ -497,13 +573,30 @@ onMounted(() => {
   height: 10px;
 }
 
-.ring-1 { animation: ringExpand 0.7s 0.05s ease-out forwards; }
-.ring-2 { animation: ringExpand 0.8s 0.15s ease-out forwards; border-color: rgba(249,115,22,0.5); }
-.ring-3 { animation: ringExpand 0.9s 0.28s ease-out forwards; border-color: rgba(239,68,68,0.3); }
+.ring-1 {
+  animation: ringExpand 0.7s 0.05s ease-out forwards;
+}
+.ring-2 {
+  animation: ringExpand 0.8s 0.15s ease-out forwards;
+  border-color: rgba(249, 115, 22, 0.5);
+}
+.ring-3 {
+  animation: ringExpand 0.9s 0.28s ease-out forwards;
+  border-color: rgba(239, 68, 68, 0.3);
+}
 
 @keyframes ringExpand {
-  0%   { width: 10px; height: 10px; opacity: 1; }
-  100% { width: 180px; height: 180px; opacity: 0; margin: -85px; }
+  0% {
+    width: 10px;
+    height: 10px;
+    opacity: 1;
+  }
+  100% {
+    width: 180px;
+    height: 180px;
+    opacity: 0;
+    margin: -85px;
+  }
 }
 
 /* ── Particles ─────────────────────────────────────────────────────────────── */
@@ -513,14 +606,23 @@ onMounted(() => {
   height: 10px;
   border-radius: 3px;
   background: linear-gradient(135deg, #facc15, #f97316);
-  box-shadow: 0 0 6px 2px rgba(250,204,21,0.5);
+  box-shadow: 0 0 6px 2px rgba(250, 204, 21, 0.5);
   animation: particleShoot 0.7s ease-out forwards;
 }
 
 @keyframes particleShoot {
-  0%   { transform: rotate(var(--angle)) translateY(0)    scale(1);   opacity: 1; }
-  60%  { transform: rotate(var(--angle)) translateY(-70px) scale(0.8); opacity: 1; }
-  100% { transform: rotate(var(--angle)) translateY(-110px) scale(0.3); opacity: 0; }
+  0% {
+    transform: rotate(var(--angle)) translateY(0) scale(1);
+    opacity: 1;
+  }
+  60% {
+    transform: rotate(var(--angle)) translateY(-70px) scale(0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--angle)) translateY(-110px) scale(0.3);
+    opacity: 0;
+  }
 }
 
 .spark {
@@ -532,8 +634,14 @@ onMounted(() => {
 }
 
 @keyframes sparkShoot {
-  0%   { transform: rotate(var(--angle)) translateY(0)    scaleY(1);   opacity: 1; }
-  100% { transform: rotate(var(--angle)) translateY(-90px) scaleY(0.3); opacity: 0; }
+  0% {
+    transform: rotate(var(--angle)) translateY(0) scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--angle)) translateY(-90px) scaleY(0.3);
+    opacity: 0;
+  }
 }
 
 /* ── Revealed state ─────────────────────────────────────────────────────────── */
@@ -543,8 +651,14 @@ onMounted(() => {
 }
 
 @keyframes popIn {
-  0%   { transform: scale(0.4); opacity: 0; }
-  100% { transform: scale(1);   opacity: 1; }
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 .suggestions-reveal {
@@ -552,8 +666,14 @@ onMounted(() => {
 }
 
 @keyframes fadeUp {
-  0%   { opacity: 0; transform: translateY(12px); }
-  100% { opacity: 1; transform: translateY(0); }
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .suggestion-chip {
@@ -561,8 +681,14 @@ onMounted(() => {
 }
 
 @keyframes chipIn {
-  0%   { opacity: 0; transform: translateY(8px); }
-  100% { opacity: 1; transform: translateY(0); }
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ── Chat messages ──────────────────────────────────────────────────────────── */
@@ -572,13 +698,24 @@ onMounted(() => {
 }
 
 @keyframes fadeSlideIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes cursorBlink {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
 }
 
 .animate-cursor {
@@ -588,19 +725,31 @@ onMounted(() => {
 /* ── AI message content ─────────────────────────────────────────────────────── */
 
 .ai-content :deep(h2) {
-  font-size: 0.9rem; font-weight: 700;
+  font-size: 0.9rem;
+  font-weight: 700;
   margin: 0.75rem 0 0.25rem;
   color: hsl(var(--foreground));
 }
 .ai-content :deep(h3) {
-  font-size: 0.85rem; font-weight: 600;
+  font-size: 0.85rem;
+  font-weight: 600;
   margin: 0.5rem 0 0.2rem;
   color: hsl(var(--foreground));
 }
-.ai-content :deep(strong) { font-weight: 600; }
-.ai-content :deep(p)  { margin-bottom: 0.5rem; }
-.ai-content :deep(ul) { padding-left: 1.2rem; margin: 0.4rem 0; list-style: disc; }
-.ai-content :deep(li) { margin-bottom: 0.15rem; }
+.ai-content :deep(strong) {
+  font-weight: 600;
+}
+.ai-content :deep(p) {
+  margin-bottom: 0.5rem;
+}
+.ai-content :deep(ul) {
+  padding-left: 1.2rem;
+  margin: 0.4rem 0;
+  list-style: disc;
+}
+.ai-content :deep(li) {
+  margin-bottom: 0.15rem;
+}
 .ai-content :deep(.code-block) {
   background: hsl(var(--muted));
   border: 1px solid hsl(var(--border));

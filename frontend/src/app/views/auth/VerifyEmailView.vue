@@ -19,10 +19,7 @@ onMounted(async () => {
     await auth.verifyEmail(key)
     router.push('/account')
   } catch (err) {
-    error.value =
-      err.data?.key?.[0] ??
-      err.data?.detail ??
-      'Verification failed. The link may have expired.'
+    error.value = err.data?.key?.[0] ?? err.data?.detail ?? 'Verification failed. The link may have expired.'
   }
 })
 </script>

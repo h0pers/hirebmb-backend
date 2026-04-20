@@ -40,25 +40,29 @@ const onSubmit = handleSubmit(async (values) => {
 <template>
   <div class="min-h-screen bg-background flex items-center justify-center px-4">
     <div class="w-full max-w-sm">
-
       <!-- Logo -->
       <div class="text-center mb-8 anim-fade-up" style="--delay: 0ms">
-        <a href="/" class="text-2xl font-bold tracking-tight font-display">
-          hire<span class="text-brand">bmb</span>
-        </a>
+        <a href="/" class="text-2xl font-bold tracking-tight font-display"> hire<span class="text-brand">bmb</span> </a>
         <p class="text-sm text-muted-foreground mt-2">Reset your password</p>
       </div>
 
       <!-- Card -->
       <div class="bg-card border border-border rounded-xl p-8 anim-fade-up" style="--delay: 60ms">
-
         <!-- Sent state -->
         <div v-if="sent" class="space-y-5">
           <div class="flex justify-center">
             <div class="size-16 rounded-2xl bg-brand/10 border border-brand/20 flex items-center justify-center">
-              <svg class="size-7 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="4" width="20" height="16" rx="2"/>
-                <path d="M2 7l8.586 5.657a2 2 0 002.828 0L21 7"/>
+              <svg
+                class="size-7 text-brand"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="M2 7l8.586 5.657a2 2 0 002.828 0L21 7" />
               </svg>
             </div>
           </div>
@@ -66,7 +70,9 @@ const onSubmit = handleSubmit(async (values) => {
           <div class="text-center">
             <h2 class="font-display text-lg font-semibold tracking-tight">Check your inbox</h2>
             <p class="text-sm text-muted-foreground mt-1">We sent a reset link to</p>
-            <p class="text-sm font-medium text-brand bg-brand/10 border border-brand/25 rounded-md px-3 py-1.5 inline-block max-w-full truncate mt-3">
+            <p
+              class="text-sm font-medium text-brand bg-brand/10 border border-brand/25 rounded-md px-3 py-1.5 inline-block max-w-full truncate mt-3"
+            >
               {{ email }}
             </p>
             <p class="text-xs text-muted-foreground mt-2">The link expires in 15 minutes.</p>
@@ -119,7 +125,6 @@ const onSubmit = handleSubmit(async (values) => {
           Back to sign in
         </RouterLink>
       </p>
-
     </div>
   </div>
 </template>

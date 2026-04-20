@@ -1,4 +1,10 @@
-.annual-content { display: none; }
+.annual-content {
+  display: none;
+}
 
-#pricing.billing-annual .monthly-content { display: none; }
-#pricing.billing-annual .annual-content { display: revert; }
+#pricing.billing-annual .monthly-content {
+  display: none;
+}
+#pricing.billing-annual .annual-content {
+  display: revert;
+}

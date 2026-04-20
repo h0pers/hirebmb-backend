@@ -123,10 +123,7 @@ const formattedDate = computed(() => {
       </div>
 
       <!-- Title -->
-      <h2
-        class="font-semibold tracking-tight leading-snug"
-        :class="isNested ? 'text-sm mb-2' : 'text-lg mb-3'"
-      >
+      <h2 class="font-semibold tracking-tight leading-snug" :class="isNested ? 'text-sm mb-2' : 'text-lg mb-3'">
         {{ achievement.name }}
       </h2>
 

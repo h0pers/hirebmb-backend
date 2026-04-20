@@ -27,12 +27,10 @@ onMounted(async () => {
     }
     router.push(state.next)
   } catch (err) {
-    const msg =
-      err.data?.non_field_errors?.[0] ??
-      err.data?.detail ??
-      err.data?.code?.[0] ??
-      null
-    error.value = msg ?? (intent.value === 'connect' ? 'Failed to connect Google account.' : 'Google sign-in failed. Please try again.')
+    const msg = err.data?.non_field_errors?.[0] ?? err.data?.detail ?? err.data?.code?.[0] ?? null
+    error.value =
+      msg ??
+      (intent.value === 'connect' ? 'Failed to connect Google account.' : 'Google sign-in failed. Please try again.')
   }
 })
 </script>
