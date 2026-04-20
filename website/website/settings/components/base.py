@@ -14,6 +14,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.postgres",
+    "django.contrib.sites",
+    "django.contrib.sitemaps",
     # Custom apps
     "apps.core",
     "apps.authentication",
@@ -35,8 +37,6 @@ INSTALLED_APPS = [
     "ordered_model",
     "taggit",
     "django_vite",
-    # Keep django cleanup the last in apps' order (docs recommendation)
-    "django_cleanup.apps.CleanupConfig",
 ]
 
 MIDDLEWARE = [
@@ -135,6 +135,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Default user model
 AUTH_USER_MODEL = "authentication.CustomUser"
+
+SITE_ID = 1
 
 
 # django-allauth settings

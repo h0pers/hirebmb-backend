@@ -17,7 +17,7 @@ dependencies = [
     "django-testcontainers-plus[redis]>=0.1.3",
     "django-vite>=3.1.0",
     "djangorestframework>=3.16.1",
-    "drf-auth-kit[social]>=1.1.1",
+    "drf-auth-kit[social]>=1.1.4",
     "drf-nested-routers>=0.95.0",
     "drf-spectacular>=0.29.0",
     "factory-boy>=3.3.3",
@@ -36,6 +36,9 @@ dependencies = [
     "adrf>=0.1.12",
     "django-ordered-model>=3.7.4",
     "weasyprint>=68.1",
+    "anthropic>=0.92.0",
+    "sentry-sdk>=2.58.0",
+    "posthog>=7.12.0",
 ]
 
 [tool.ruff]
@@ -100,8 +103,10 @@ max-complexity = 10
 keep-runtime-typing = true
 
 [tool.ruff.lint.per-file-ignores]
-# Split-settings env files reference vars defined in base settings at runtime
+# Split-settings files reference vars defined in base settings at runtime
 "website/website/settings/environments/*.py" = ["F821"]
+"website/website/settings/components/*.py" = ["F821"]
 
 [tool.uv.sources]
 django-testcontainers-plus = { git = "https://github.com/WoodyWoodster/django-testcontainers-plus.git" }
+drf-auth-kit = { git = "https://github.com/h0pers/drf-auth-kit.git" }
