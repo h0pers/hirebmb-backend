@@ -1,8 +1,13 @@
 from .achievement import (
+    AchievementBatchResultSerializer,
+    AchievementBatchSerializer,
+    AchievementBatchUpdateItemSerializer,
     AchievementDocumentSerializer,
     AchievementLinkSerializer,
     AchievementReorderSerializer,
     AchievementSerializer,
+    AchievementStatsSerializer,
+    AchievementTagSerializer,
     UpdateAchievementDocumentSerializer,
 )
 from .analytics import (
@@ -18,6 +23,7 @@ from .analytics import (
     TimelineItemSerializer,
 )
 from .career_event import CareerEventSerializer
+from .cv import CVImportResultSerializer, CVParseResultSerializer, CVUploadSerializer
 from .report import (
     ReportAchievementSerializer,
     ReportCareerEventSerializer,
@@ -30,11 +36,20 @@ from .report import (
 )
 
 __all__ = [
+    # CV
+    "CVUploadSerializer",
+    "CVParseResultSerializer",
+    "CVImportResultSerializer",
     # CareerEvent
     "CareerEventSerializer",
     # Achievement
     "AchievementSerializer",
+    "AchievementStatsSerializer",
+    "AchievementTagSerializer",
     "AchievementReorderSerializer",
+    "AchievementBatchSerializer",
+    "AchievementBatchUpdateItemSerializer",
+    "AchievementBatchResultSerializer",
     "AchievementLinkSerializer",
     "AchievementDocumentSerializer",
     "UpdateAchievementDocumentSerializer",

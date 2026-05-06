@@ -6,7 +6,12 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers, status
 
-from .serializers import ChatDetailSerializer, ChatSerializer, SendMessageSerializer
+from .serializers import (
+    ChatDetailSerializer,
+    ChatSerializer,
+    EditMessageSerializer,
+    SendMessageSerializer,
+)
 
 _TAGS = ["AI"]
 
@@ -65,4 +70,32 @@ chat_viewset_schema = extend_schema_view(
         request=SendMessageSerializer,
         responses={status.HTTP_200_OK: _sse_chat_stream},
     ),
+)
+
+message_retry_schema = extend_schema(
+    summary="Retry message",
+    description="Generate a new AI reply branching from the given message.",
+    tags=_TAGS,
+    responses={status.HTTP_200_OK: _sse_chat_stream},
+)
+
+message_edit_schema = extend_schema(
+    summary="Edit message",
+    description=(
+        "Create a new user message as a sibling of the given message (same parent), "
+        "then stream a fresh AI reply."
+    ),
+    tags=_TAGS,
+    request=EditMessageSerializer,
+    responses={status.HTTP_200_OK: _sse_chat_stream},
+)
+
+message_activate_schema = extend_schema(
+    summary="Activate branch",
+    description=(
+        "Switch the chat's active branch to the subtree rooted at the given message. "
+        "Sets active_leaf_id to the most recently created leaf in that subtree."
+    ),
+    tags=_TAGS,
+    responses={status.HTTP_204_NO_CONTENT: None},
 )

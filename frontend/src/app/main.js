@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import posthog from 'posthog-js'
 import '@/assets/styles/style.css'
+import 'vue-sonner/style.css'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'

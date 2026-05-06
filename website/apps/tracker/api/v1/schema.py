@@ -10,10 +10,14 @@ from rest_framework import status
 from apps.tracker.models import Achievement, CareerEvent
 
 from .serializers import (
+    AchievementBatchResultSerializer,
+    AchievementBatchSerializer,
     AchievementDocumentSerializer,
     AchievementLinkSerializer,
     AchievementReorderSerializer,
     AchievementSerializer,
+    AchievementStatsSerializer,
+    AchievementTagSerializer,
     CareerEventSerializer,
     OverviewAnalyticsSerializer,
     PeriodComparisonSerializer,
@@ -80,17 +84,6 @@ achievement_schema = extend_schema_view(
                 description="Completion date range end.",
             ),
             OpenApiParameter(
-                name="order_by",
-                type=OpenApiTypes.STR,
-                enum=[
-                    "created_at",
-                    "-created_at",
-                    "completion_date",
-                    "-completion_date",
-                ],
-                description="Sort order.",
-            ),
-            OpenApiParameter(
                 name="career_event",
                 type=OpenApiTypes.INT,
                 description="Filter by career event ID.",
@@ -142,6 +135,12 @@ achievement_schema = extend_schema_view(
             status.HTTP_404_NOT_FOUND: _not_found,
         },
     ),
+    tags=extend_schema(
+        summary="List achievement tags",
+        description="Returns all tags used on the authenticated user's achievements. Not paginated.",
+        tags=_TAGS_TRACKER,
+        responses={status.HTTP_200_OK: AchievementTagSerializer(many=True)},
+    ),
     reorder=extend_schema(
         summary="Reorder achievements",
         description=(
@@ -154,6 +153,27 @@ achievement_schema = extend_schema_view(
             status.HTTP_204_NO_CONTENT: OpenApiResponse(description="Order saved"),
             status.HTTP_404_NOT_FOUND: OpenApiResponse(
                 description="One or more achievements not found or not owned by user"
+            ),
+        },
+    ),
+    stats=extend_schema(
+        summary="Achievement stats",
+        description="Returns total and per-status counts for the authenticated user's achievements. Accepts the same filter params as the list endpoint.",
+        tags=_TAGS_TRACKER,
+        responses={status.HTTP_200_OK: AchievementStatsSerializer},
+    ),
+    batch=extend_schema(
+        summary="Batch update and delete achievements",
+        description=(
+            "Atomically updates and deletes achievements in a single request. "
+            "All IDs must belong to the authenticated user — any unknown or foreign ID raises 404."
+        ),
+        tags=_TAGS_TRACKER,
+        request=AchievementBatchSerializer,
+        responses={
+            status.HTTP_200_OK: AchievementBatchResultSerializer,
+            status.HTTP_404_NOT_FOUND: OpenApiResponse(
+                description="One or more achievement IDs not found or not owned by user"
             ),
         },
     ),

@@ -1,5 +1,5 @@
 """
-AI / Anthropic settings.
+AI settings.
 """
 
 from website.settings import env

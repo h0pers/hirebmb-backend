@@ -1,7 +1,6 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import stripe
-from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from stripe.checkout import Session
 
@@ -13,11 +12,9 @@ class CheckoutData:
     user: AbstractUser
     price: Price
     stripe_customer: StripeCustomer
+    success_url: str
+    cancel_url: str
     allow_promotion_codes: bool = True
-    success_url: str = field(
-        default_factory=lambda: settings.STRIPE_CHECKOUT_SUCCESS_URL
-    )
-    cancel_url: str = field(default_factory=lambda: settings.STRIPE_CHECKOUT_CANCEL_URL)
 
 
 class StripeCheckoutService:

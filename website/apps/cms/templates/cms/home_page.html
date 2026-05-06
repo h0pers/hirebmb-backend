@@ -1,74 +1,17 @@
-{% load django_vite static %}
-<!DOCTYPE html>
-<html lang="en" class="dark scroll-smooth">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>hirebmb - AI-Powered Promotion Engine for Developers</title>
-  <meta name="description" content="Log your wins as you ship. hirebmb's AI builds your promotion case - specific, quantified, and ready to present. Stop leaving raises on the table.">
-  <meta name="robots" content="index, follow">
-  <meta property="og:title" content="hirebmb - AI-Powered Promotion Engine for Developers">
-  <meta property="og:description" content="Log wins. AI builds your promotion case. You get the raise.">
-  <meta property="og:type" content="website">
-  {% vite_hmr_client %}
-  {% vite_asset 'src/landing/main.js' %}
-  {% if GOOGLE_ANALYTICS_ID %}
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id={{ GOOGLE_ANALYTICS_ID }}"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', '{{ GOOGLE_ANALYTICS_ID }}');
-  </script>
-  {% endif %}
-</head>
-<body class="bg-background text-foreground antialiased">
+{% extends "cms/base.html" %}
+{% load static %}
+
+{% block body %}
 
 
-  <!-- ═══════════════════════════════════════════════
-       NAVBAR
-  ════════════════════════════════════════════════ -->
-  <header class="fixed top-0 left-0 right-0 z-50 border-b border-white/10 bg-black/30 backdrop-blur-md">
-    <div class="mx-auto max-w-6xl px-6 h-16 flex items-center gap-4">
-
-      <!-- Logo - flex-1 left -->
-      <div class="flex-1">
-        <a href="/" class="text-xl font-bold tracking-tight">
-          hire<span class="text-brand">bmb</span>
-        </a>
-      </div>
-
-      <!-- Nav - centered -->
-      <nav class="hidden md:flex items-center gap-8 text-sm text-muted-foreground" aria-label="Main navigation">
-        <a href="#ai-demo"      class="hover:text-foreground transition-colors">See AI</a>
-        <a href="#features"     class="hover:text-foreground transition-colors">Features</a>
-        <a href="#how-it-works" class="hover:text-foreground transition-colors">How it works</a>
-        <a href="#pricing"      class="hover:text-foreground transition-colors">Pricing</a>
-      </nav>
-
-      <!-- Auth buttons - flex-1 right -->
-      <div class="flex-1 flex justify-end items-center gap-3">
-        <a href="{% url 'tracker:login' %}" class="hidden md:block text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5">
-          Log in
-        </a>
-        <a href="{% url 'tracker:signup' %}" class="btn btn-primary btn-md">
-          Get started free
-        </a>
-      </div>
-
-      <!-- Mobile nav - MobileNav.vue mounts here -->
-      <div id="mobile-nav" class="md:hidden"></div>
-
-    </div>
-  </header>
+  {% include "cms/includes/header.html" %}
 
 
   <!-- ═══════════════════════════════════════════════
        HERO - fullscreen video background
        Drop your video at: website/static/videos/hero.mp4
   ════════════════════════════════════════════════ -->
-  <section class="relative h-screen min-h-[680px] flex items-center justify-center overflow-hidden pt-16">
+  <section class="relative min-h-screen flex flex-col overflow-hidden pt-16">
 
     <!-- Video background -->
     <!-- Ideal: dark coding/tech footage, 1920×1080, muted, looping -->
@@ -89,45 +32,47 @@
     <div class="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background"></div>
 
     <!-- Hero content -->
-    <div class="relative z-10 text-center px-6 max-w-4xl mx-auto pb-14">
+    <div class="relative z-10 flex-1 flex items-center justify-center">
+      <div class="text-center px-6 max-w-4xl mx-auto py-12">
 
-      <!-- Badge -->
-      <div class="inline-flex items-center gap-2 bg-brand/15 border border-brand/30 text-brand text-xs font-semibold px-4 py-1.5 rounded-full mb-8 tracking-wide">
-        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L9.1 8.6 2 9.3l5 4.9-1.2 7L12 17.8l6.2 3.4-1.2-7 5-4.9-7.1-.7z"/></svg>
-        AI-Powered Promotion Engine
+        <!-- Badge -->
+        <div class="inline-flex items-center gap-2 bg-brand/15 border border-brand/30 text-brand text-xs font-semibold px-4 py-1.5 rounded-full mb-8 tracking-wide">
+          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L9.1 8.6 2 9.3l5 4.9-1.2 7L12 17.8l6.2 3.4-1.2-7 5-4.9-7.1-.7z"/></svg>
+          AI-Powered Promotion Engine
+        </div>
+
+        <!-- Headline -->
+        <h1 class="font-display font-bold text-[clamp(2rem,4.5vw,4.5rem)] leading-[1.05] tracking-[-0.03em] uppercase mb-6">
+          <span class="block text-white">You ship great work</span>
+          <span class="block text-white">Your manager just</span>
+          <span class="block text-brand">doesn't know it</span>
+        </h1>
+
+        <!-- Subheadline -->
+        <p class="text-lg md:text-xl text-white/70 max-w-2xl mx-auto mb-10 leading-relaxed">
+          hirebmb logs every win as you ship it. When review season hits,
+          our AI builds your promotion case - specific, quantified, ready to present.
+        </p>
+
+        <!-- CTAs -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <a href="{% url 'tracker:signup' %}" class="btn btn-primary btn-lg w-full sm:w-auto">
+            Build my promotion case
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+          <a href="#demo-video" class="btn btn-outline btn-lg w-full sm:w-auto border-white/20 text-white hover:bg-white/10">
+            See it in action
+          </a>
+        </div>
+
+        <!-- Trust line -->
+        <p class="text-xs text-white/40 mt-6">No credit card required &middot; Free plan forever</p>
+
       </div>
-
-      <!-- Headline -->
-      <h1 class="font-display font-bold text-[clamp(2rem,4.5vw,4.5rem)] leading-[1.05] tracking-[-0.03em] uppercase mb-6">
-        <span class="block text-white">You ship great work</span>
-        <span class="block text-white">Your manager just</span>
-        <span class="block text-brand">doesn't know it</span>
-      </h1>
-
-      <!-- Subheadline -->
-      <p class="text-lg md:text-xl text-white/70 max-w-2xl mx-auto mb-10 leading-relaxed">
-        hirebmb logs every win as you ship it. When review season hits,
-        our AI builds your promotion case - specific, quantified, ready to present.
-      </p>
-
-      <!-- CTAs -->
-      <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-        <a href="{% url 'tracker:signup' %}" class="btn btn-primary btn-lg w-full sm:w-auto">
-          Build my promotion case
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </a>
-        <a href="#ai-demo" class="btn btn-outline btn-lg w-full sm:w-auto border-white/20 text-white hover:bg-white/10">
-          See it in action
-        </a>
-      </div>
-
-      <!-- Trust line -->
-      <p class="text-xs text-white/40 mt-6">No credit card required &middot; Free plan forever</p>
-
     </div>
 
-    <!-- Scroll indicator -->
-    <div class="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 animate-bounce" aria-hidden="true">
+    <!-- Scroll indicator - in flow, never overlaps content -->
+    <div class="relative z-10 flex flex-col items-center gap-2 animate-bounce pb-8" aria-hidden="true">
       <span class="text-xs text-white/30 tracking-widest uppercase">scroll</span>
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/30"><path d="m6 9 6 6 6-6"/></svg>
     </div>
@@ -620,7 +565,7 @@
     <section id="pricing" class="py-24 px-6 border-b border-border">
       <div class="mx-auto max-w-4xl">
 
-        <div class="flex items-center justify-between gap-8 mb-12">
+        <div class="flex flex-wrap items-center justify-between gap-8 mb-12">
           <div>
             <h2 class="font-display text-3xl md:text-4xl font-bold tracking-tight mb-2">Invest in your career</h2>
             <p class="text-muted-foreground">
@@ -763,7 +708,8 @@
           Start logging today. Your future promotion will thank you.
         </p>
         <a href="{% url 'tracker:signup' %}" class="btn btn-primary btn-lg">
-          Build my promotion case - it's free
+          <span class="sm:hidden">Build my promotion case</span>
+          <span class="hidden sm:inline">Build my promotion case - it's free</span>
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </a>
         <p class="text-xs text-muted-foreground mt-4">No credit card required &middot; Free plan forever &middot; Cancel anytime</p>
@@ -773,65 +719,7 @@
   </main>
 
 
-  <!-- ═══════════════════════════════════════════════
-       FOOTER
-  ════════════════════════════════════════════════ -->
-  <footer class="border-t border-border px-6 pt-12 pb-8">
-    <div class="mx-auto max-w-6xl">
-
-      <!-- Top row: logo + columns -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
-
-        <!-- Brand -->
-        <div class="col-span-2 md:col-span-1">
-          <a href="/" class="text-lg font-bold tracking-tight">
-            hire<span class="text-brand">bmb</span>
-          </a>
-          <p class="text-xs text-muted-foreground mt-2 leading-relaxed max-w-[180px]">
-            AI-powered promotion engine for developers.
-          </p>
-        </div>
-
-        <!-- Product -->
-        <div>
-          <p class="text-xs font-semibold text-foreground uppercase tracking-widest mb-4">Product</p>
-          <nav class="flex flex-col gap-3 text-sm text-muted-foreground" aria-label="Product links">
-            <a href="#ai-demo"      class="hover:text-foreground transition-colors">See AI in action</a>
-            <a href="#features"     class="hover:text-foreground transition-colors">Features</a>
-            <a href="#how-it-works" class="hover:text-foreground transition-colors">How it works</a>
-            <a href="#pricing"      class="hover:text-foreground transition-colors">Pricing</a>
-          </nav>
-        </div>
-
-        <!-- Company -->
-        <div>
-          <p class="text-xs font-semibold text-foreground uppercase tracking-widest mb-4">Company</p>
-          <nav class="flex flex-col gap-3 text-sm text-muted-foreground" aria-label="Company links">
-            <a href="#testimonials" class="hover:text-foreground transition-colors">Testimonials</a>
-          </nav>
-        </div>
-
-        <!-- Account -->
-        <div>
-          <p class="text-xs font-semibold text-foreground uppercase tracking-widest mb-4">Account</p>
-          <nav class="flex flex-col gap-3 text-sm text-muted-foreground" aria-label="Account links">
-            <a href="{% url 'tracker:login' %}"  class="hover:text-foreground transition-colors">Log in</a>
-            <a href="{% url 'tracker:signup' %}" class="hover:text-foreground transition-colors">Sign up free</a>
-            <a href="{% url 'tracker:signup' %}?plan=pro" class="hover:text-foreground transition-colors">Start Pro trial</a>
-          </nav>
-        </div>
-
-      </div>
-
-      <!-- Bottom row -->
-      <div class="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
-        <p>&copy; 2026 hirebmb. All rights reserved.</p>
-        <p>Built for developers who deserve to get paid for their work.</p>
-      </div>
-
-    </div>
-  </footer>
+  {% include "cms/includes/footer.html" %}
 
 
-</body>
-</html>
+{% endblock %}

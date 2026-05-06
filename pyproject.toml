@@ -39,6 +39,8 @@ dependencies = [
     "anthropic>=0.92.0",
     "sentry-sdk>=2.58.0",
     "posthog>=7.12.0",
+    "wagtail>=7.3.1",
+    "django-storages[s3]>=1.14.6",
 ]
 
 [tool.ruff]
@@ -88,7 +90,7 @@ ignore = [
 ]
 
 # Allow autofix for all enabled rules (when `--fix`) is provided.
-fixable = ["A", "B", "C4", "E", "F", "I", "TID", "UP"]
+fixable = ["A", "B", "C4", "E", "F", "I", "TID", "UP", "W292"]
 unfixable = []
 
 # Allow unused variables when underscore-prefixed.

@@ -20,6 +20,8 @@ achievements_router.register(
 )
 
 urlpatterns = [
+    path("cv/parse/", views.CVParseView.as_view(), name="cv-parse"),
+    path("cv/import/", views.CVImportView.as_view(), name="cv-import"),
     path(
         "reports/<uuid:pk>/stream/",
         views.ReportStreamView.as_view(),

@@ -3,7 +3,7 @@ Test environment settings.
 """
 
 # Debug mode disabled for tests
-DEBUG = False
+DEBUG = True
 
 # Allow all hosts in tests
 ALLOWED_HOSTS = ["*"]
@@ -42,4 +42,4 @@ LOGGING["loggers"]["django.request"] = {
     "propagate": False,
 }
 
-DJANGO_VITE["default"]["dev_mode"] = DEBUG
+DJANGO_VITE["default"]["dev_mode"] = True

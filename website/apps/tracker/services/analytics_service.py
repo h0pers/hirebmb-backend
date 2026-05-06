@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from statistics import mean, median
 
+from django.db.models import Count, QuerySet
 from django.utils import timezone
 
 from apps.tracker.models import Achievement
@@ -553,6 +554,20 @@ class TrackerAnalyticService:
             "completed_diff": completed_diff,
             "completed_diff_percent": completed_diff_percent,
             "completion_rate_diff": completion_rate_diff,
+        }
+
+    @staticmethod
+    def get_achievement_stats(queryset: QuerySet[Achievement]) -> dict:
+        # Single GROUP BY query: {status: count} from the already-filtered queryset.
+        counts_by_status = {
+            item["status"]: item["count"]
+            for item in queryset.values("status").annotate(count=Count("id"))
+        }
+        return {
+            "total": queryset.count(),
+            "completed": counts_by_status.get(Achievement.Status.COMPLETED, 0),
+            "in_progress": counts_by_status.get(Achievement.Status.IN_PROGRESS, 0),
+            "draft": counts_by_status.get(Achievement.Status.DRAFT, 0),
         }
 
     @staticmethod

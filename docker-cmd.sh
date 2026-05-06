@@ -9,10 +9,10 @@ su-exec "$USER" python manage.py shell -c "$USER_EXISTS" && su-exec "$USER" pyth
 
 if [ "$1" = "--debug" ]; then
   # Django development server
-  exec su-exec "$USER" python manage.py runserver "0.0.0.0:$DJANGO_DEV_SERVER_PORT"
+  exec su-exec "$USER" python manage.py runserver "0.0.0.0:8000"
 else
   # Gunicorn + Uvicorn workers (ASGI)
-  exec su-exec "$USER" gunicorn "$PROJECT_NAME.asgi:application" \
+  exec su-exec "$USER" gunicorn "website.asgi:application" \
     --worker-class uvicorn_worker.UvicornWorker \
     --bind "0.0.0.0:$GUNICORN_PORT" \
     --workers "$GUNICORN_WORKERS" \

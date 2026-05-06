@@ -3,9 +3,7 @@
 
 set -e
 
-if [ -z ${POSTGRES_DB+x} ]; then
-  echo "SQLite will be used.";
-else
+if [ ${POSTGRES_DB+x} ]; then
   wait-for-it -s "$POSTGRES_HOST:$POSTGRES_PORT" -t 60
 fi
 

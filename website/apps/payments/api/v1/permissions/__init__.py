@@ -1,4 +1,4 @@
-from .achievements import AchievementQuotaPermission, CanUploadDocuments
+from .achievements import AchievementQuotaPermission, CanParseCV, CanUploadDocuments
 from .ai import CanUseAI
 from .analytics import (
     CanViewAnalyticsComparison,
@@ -20,5 +20,6 @@ __all__ = [
     "CanGenerateReport",
     "CanUseAI",
     "CanUploadDocuments",
+    "CanParseCV",
     "AchievementQuotaPermission",
 ]

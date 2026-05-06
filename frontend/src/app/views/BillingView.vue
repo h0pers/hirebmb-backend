@@ -391,8 +391,8 @@ async function confirmSwitch() {
                 <h2 class="text-sm font-medium text-muted-foreground uppercase tracking-widest">Current plan</h2>
 
                 <div class="rounded-2xl border border-border bg-card/40 overflow-hidden">
-                  <div class="p-6 flex flex-col gap-5">
-                    <div class="flex items-start justify-between gap-4">
+                  <div class="p-4 sm:p-6 flex flex-col gap-5">
+                    <div class="flex items-start flex-wrap justify-between gap-3">
                       <div class="flex flex-col gap-2">
                         <div class="flex items-center gap-2 flex-wrap">
                           <span
@@ -420,7 +420,7 @@ async function confirmSwitch() {
                       <Button
                         variant="outline"
                         size="sm"
-                        class="gap-1.5 shrink-0"
+                        class="gap-1.5 w-full sm:w-auto"
                         :disabled="actionLoading === 'portal'"
                         @click="run('portal', billing.openPortal)"
                       >
@@ -464,8 +464,10 @@ async function confirmSwitch() {
                   </div>
 
                   <!-- Billing period progress -->
-                  <div class="border-t border-border/60 px-6 py-4 bg-secondary/10 flex flex-col gap-3">
-                    <div class="flex items-center justify-between text-xs text-muted-foreground">
+                  <div class="border-t border-border/60 px-4 py-3 sm:px-6 sm:py-4 bg-secondary/10 flex flex-col gap-3">
+                    <div
+                      class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground"
+                    >
                       <span class="flex items-center gap-1.5">
                         <IconCalendar class="size-3.5" />
                         Billing period
@@ -478,19 +480,19 @@ async function confirmSwitch() {
                         :style="{ width: periodProgress + '%' }"
                       />
                     </div>
-                    <div class="flex items-center justify-between text-xs text-muted-foreground">
+                    <div class="flex flex-wrap items-center justify-between gap-y-1 text-xs text-muted-foreground">
                       <span>{{ periodProgress }}% through current period</span>
                       <span v-if="!sub.cancel_at_period_end">Renews {{ formatDate(sub.current_period_end) }}</span>
                     </div>
                   </div>
 
                   <!-- Actions -->
-                  <div class="border-t border-border/60 px-6 py-3 flex items-center gap-2">
+                  <div class="border-t border-border/60 px-4 py-3 sm:px-6 flex flex-wrap items-center gap-2">
                     <Button
                       v-if="!sub.cancel_at_period_end"
                       variant="ghost"
                       size="sm"
-                      class="text-destructive hover:text-destructive hover:bg-destructive/10 gap-1.5"
+                      class="w-full sm:w-auto text-destructive hover:text-destructive hover:bg-destructive/10 gap-1.5"
                       :disabled="!!actionLoading"
                       @click="run('cancel', billing.cancelSubscription)"
                     >
@@ -501,7 +503,7 @@ async function confirmSwitch() {
                       v-else
                       variant="ghost"
                       size="sm"
-                      class="gap-1.5"
+                      class="w-full sm:w-auto gap-1.5"
                       :disabled="!!actionLoading"
                       @click="run('renew', billing.renewSubscription)"
                     >
@@ -509,8 +511,8 @@ async function confirmSwitch() {
                       <IconRefresh v-else class="size-4" />
                       Resume subscription
                     </Button>
-                    <span class="text-xs text-muted-foreground/50 ml-auto">
-                      <IconCreditCard class="size-3.5 inline mr-1" />
+                    <span class="hidden sm:inline-flex items-center gap-1 text-xs text-muted-foreground/50 ml-auto">
+                      <IconCreditCard class="size-3.5" />
                       Invoices and payment methods via Manage billing
                     </span>
                   </div>

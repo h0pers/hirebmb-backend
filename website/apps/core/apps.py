@@ -11,3 +11,6 @@ class CoreConfig(AppConfig):
         if settings.POSTHOG_API_KEY:
             posthog.api_key = settings.POSTHOG_API_KEY
             posthog.host = settings.POSTHOG_HOST
+        else:
+            posthog.api_key = "disabled"
+            posthog.disabled = True

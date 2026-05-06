@@ -18,7 +18,8 @@ import { VisArea, VisAxis, VisLine, VisXYContainer } from '@unovis/vue'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
+import { ScrollAreaRoot, ScrollAreaViewport, ScrollAreaCorner } from 'reka-ui'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import {
@@ -52,9 +53,14 @@ function fmtDate(d) {
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
+function fmtDateShort(d) {
+  if (!d) return '-'
+  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
 function fmtDays(d) {
   if (d == null) return '-'
-  return d.toFixed(1) + 'd'
+  return d.toFixed(1) + ' days'
 }
 
 function fmtDiff(val) {
@@ -124,707 +130,766 @@ const pctCompleted = computed(() => {
 // ─── Portfolio ────────────────────────────────────────────────────────────────
 
 const portfolioByType = computed(() => (store.portfolio?.by_type ?? []).filter((item) => item.completed > 0))
+
+// ─── Comparison table rows ────────────────────────────────────────────────────
+
+const comparisonRows = computed(() => {
+  if (!store.comparison) return []
+  return [
+    { label: 'Created', curr: store.comparison.current.created, prev: store.comparison.previous.created },
+    { label: 'Completed', curr: store.comparison.current.completed, prev: store.comparison.previous.completed },
+    {
+      label: 'Rate',
+      curr: fmtRate(store.comparison.current.completion_rate),
+      prev: fmtRate(store.comparison.previous.completion_rate),
+    },
+    {
+      label: 'Avg time',
+      curr: fmtDays(store.comparison.current.avg_completion_time_days),
+      prev: fmtDays(store.comparison.previous.avg_completion_time_days),
+    },
+  ]
+})
 </script>
 
 <template>
   <SidebarProvider>
     <AppSidebar />
-    <SidebarInset class="flex flex-col h-svh overflow-hidden">
+    <SidebarInset class="flex h-svh flex-col overflow-hidden">
       <SiteHeader title="Analytics" />
 
-      <!-- Loading state -->
-      <div v-if="store.loading" class="flex flex-1 items-center justify-center py-24">
-        <IconLoader2 class="size-8 animate-spin text-muted-foreground" />
+      <!-- Loading -->
+      <div v-if="store.loading" class="flex flex-1 items-center justify-center">
+        <IconLoader2 class="size-5 animate-spin text-muted-foreground" />
       </div>
 
-      <!-- Empty state -->
+      <!-- Empty -->
       <div
         v-else-if="!store.overview && !store.forbidden.overview"
-        class="flex flex-1 flex-col items-center justify-center py-24 gap-3"
+        class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
       >
-        <IconChartBar class="size-10 text-muted-foreground/40" />
-        <p class="text-sm text-muted-foreground">No data yet - start logging achievements.</p>
+        <div class="rounded-full border border-border bg-muted/30 p-4">
+          <IconChartBar class="size-7 text-muted-foreground/50" />
+        </div>
+        <div>
+          <p class="text-sm font-medium">No data yet</p>
+          <p class="mt-1 text-xs text-muted-foreground">Start logging achievements to see your analytics.</p>
+        </div>
       </div>
 
-      <!-- Main content -->
-      <ScrollArea v-else class="flex-1 min-h-0">
-        <div class="flex flex-col gap-6 p-4 md:p-6">
-          <!-- Row 1: Stat cards (6) + Status strip -->
-          <div class="relative flex flex-col gap-4">
+      <!-- Main -->
+      <ScrollArea v-else class="min-h-0 flex-1">
+        <div class="flex flex-col gap-4 p-3 sm:gap-5 sm:p-4 md:p-6">
+          <!-- ── 1. KPI Overview ─────────────────────────────────────────── -->
+          <div class="relative">
             <div
               v-if="store.forbidden.overview"
-              class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm"
+              class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 rounded-xl bg-background/70 backdrop-blur-sm"
             >
-              <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <IconLock class="size-4" />
-                Premium feature
-              </div>
+              <IconLock class="size-4 text-muted-foreground" />
+              <p class="text-sm font-medium">Premium feature</p>
               <Button size="sm" as-child>
                 <RouterLink to="/billing">Upgrade to unlock</RouterLink>
               </Button>
             </div>
+
             <div
               :class="store.forbidden.overview ? 'blur-sm pointer-events-none select-none' : ''"
-              class="flex flex-col gap-4"
+              class="flex flex-col gap-3"
             >
-              <div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-                <!-- Total -->
-                <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                  <div class="absolute -left-4 -top-4 size-20 rounded-full bg-blue-500/10 blur-xl" />
-                  <CardHeader class="flex flex-row items-start justify-between pb-2">
-                    <CardTitle class="text-sm font-medium text-muted-foreground"> Total Achievements </CardTitle>
-                    <IconTrophy class="size-4 text-blue-400 shrink-0" />
-                  </CardHeader>
-                  <CardContent>
-                    <div class="text-3xl font-bold tracking-tight">
-                      {{ store.overview?.total ?? 0 }}
-                    </div>
-                    <p class="mt-1 text-xs text-muted-foreground">All time</p>
-                  </CardContent>
-                </Card>
+              <!-- KPI grid: 2 cols mobile → 3 cols sm → 6 cols xl -->
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                <div
+                  class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-blue-500 bg-card px-4 py-3.5"
+                >
+                  <div class="flex items-start justify-between">
+                    <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Total</p>
+                    <IconTrophy class="size-3.5 shrink-0 text-blue-400/60" />
+                  </div>
+                  <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                    {{ store.overview?.total ?? 0 }}
+                  </div>
+                  <p class="mt-0.5 text-xs text-muted-foreground">All time</p>
+                </div>
 
-                <!-- Completed -->
-                <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                  <div class="absolute -left-4 -top-4 size-20 rounded-full bg-emerald-500/10 blur-xl" />
-                  <CardHeader class="flex flex-row items-start justify-between pb-2">
-                    <CardTitle class="text-sm font-medium text-muted-foreground">Completed</CardTitle>
-                    <IconCheck class="size-4 text-emerald-400 shrink-0" />
-                  </CardHeader>
-                  <CardContent>
-                    <div class="text-3xl font-bold tracking-tight">
-                      {{ store.overview?.completed ?? 0 }}
-                    </div>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                      {{ fmtRate(store.overview?.completion_rate) }} completion rate
-                    </p>
-                  </CardContent>
-                </Card>
+                <div
+                  class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-emerald-500 bg-card px-4 py-3.5"
+                >
+                  <div class="flex items-start justify-between">
+                    <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Completed</p>
+                    <IconCheck class="size-3.5 shrink-0 text-emerald-400/60" />
+                  </div>
+                  <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                    {{ store.overview?.completed ?? 0 }}
+                  </div>
+                  <p class="mt-0.5 text-xs text-muted-foreground">
+                    {{ fmtRate(store.overview?.completion_rate) }} rate
+                  </p>
+                </div>
 
-                <!-- Streak -->
-                <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                  <div class="absolute -left-4 -top-4 size-20 rounded-full bg-orange-500/10 blur-xl" />
-                  <CardHeader class="flex flex-row items-start justify-between pb-2">
-                    <CardTitle class="text-sm font-medium text-muted-foreground"> Current Streak </CardTitle>
-                    <IconFlame class="size-4 text-orange-400 shrink-0" />
-                  </CardHeader>
-                  <CardContent>
-                    <div class="text-3xl font-bold tracking-tight">
-                      {{ store.overview?.streak_days ?? 0 }}
-                      <span class="text-base font-normal text-muted-foreground">days</span>
-                    </div>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                      Best: {{ store.overview?.max_streak_days ?? 0 }} days
-                    </p>
-                  </CardContent>
-                </Card>
+                <div
+                  class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-orange-500 bg-card px-4 py-3.5"
+                >
+                  <div class="flex items-start justify-between">
+                    <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Streak</p>
+                    <IconFlame class="size-3.5 shrink-0 text-orange-400/60" />
+                  </div>
+                  <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                    {{ store.overview?.streak_days ?? 0
+                    }}<span class="text-base font-normal text-muted-foreground"> days</span>
+                  </div>
+                  <p class="mt-0.5 text-xs text-muted-foreground">
+                    Best {{ store.overview?.max_streak_days ?? 0 }} days
+                  </p>
+                </div>
 
-                <!-- Velocity -->
-                <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                  <div class="absolute -left-4 -top-4 size-20 rounded-full bg-purple-500/10 blur-xl" />
-                  <CardHeader class="flex flex-row items-start justify-between pb-2">
-                    <CardTitle class="text-sm font-medium text-muted-foreground">Velocity</CardTitle>
-                    <IconBolt class="size-4 text-purple-400 shrink-0" />
-                  </CardHeader>
-                  <CardContent>
-                    <div class="text-3xl font-bold tracking-tight">
-                      {{ store.overview?.completed_last_30_days ?? 0 }}
-                    </div>
-                    <p class="mt-1 text-xs text-muted-foreground">Completed last 30 days</p>
-                  </CardContent>
-                </Card>
+                <div
+                  class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-violet-500 bg-card px-4 py-3.5"
+                >
+                  <div class="flex items-start justify-between">
+                    <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Velocity</p>
+                    <IconBolt class="size-3.5 shrink-0 text-violet-400/60" />
+                  </div>
+                  <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                    {{ store.overview?.completed_last_30_days ?? 0 }}
+                  </div>
+                  <p class="mt-0.5 text-xs text-muted-foreground">Last 30 days</p>
+                </div>
 
-                <!-- Avg Completion Time -->
-                <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                  <div class="absolute -left-4 -top-4 size-20 rounded-full bg-sky-500/10 blur-xl" />
-                  <CardHeader class="flex flex-row items-start justify-between pb-2">
-                    <CardTitle class="text-sm font-medium text-muted-foreground"> Avg Completion Time </CardTitle>
-                    <IconClock class="size-4 text-sky-400 shrink-0" />
-                  </CardHeader>
-                  <CardContent>
-                    <div class="text-3xl font-bold tracking-tight">
-                      {{
-                        store.overview?.avg_completion_time_days != null
-                          ? store.overview?.avg_completion_time_days.toFixed(1) + 'd'
-                          : '\u2014'
-                      }}
-                    </div>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                      median:
-                      {{
-                        store.overview?.median_completion_time_days != null
-                          ? store.overview?.median_completion_time_days.toFixed(1) + 'd'
-                          : '\u2014'
-                      }}
-                    </p>
-                  </CardContent>
-                </Card>
+                <div
+                  class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-sky-500 bg-card px-4 py-3.5"
+                >
+                  <div class="flex items-start justify-between">
+                    <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Avg Time</p>
+                    <IconClock class="size-3.5 shrink-0 text-sky-400/60" />
+                  </div>
+                  <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                    <template v-if="store.overview?.avg_completion_time_days != null">
+                      {{ store.overview.avg_completion_time_days.toFixed(1)
+                      }}<span class="text-base font-normal text-muted-foreground"> days</span>
+                    </template>
+                    <template v-else>—</template>
+                  </div>
+                  <p class="mt-0.5 text-xs text-muted-foreground">
+                    median
+                    {{
+                      store.overview?.median_completion_time_days != null
+                        ? store.overview.median_completion_time_days.toFixed(1) + ' days'
+                        : '—'
+                    }}
+                  </p>
+                </div>
 
-                <!-- Active Days -->
-                <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                  <div class="absolute -left-4 -top-4 size-20 rounded-full bg-pink-500/10 blur-xl" />
-                  <CardHeader class="flex flex-row items-start justify-between pb-2">
-                    <CardTitle class="text-sm font-medium text-muted-foreground">Active Days</CardTitle>
-                    <IconCalendarStats class="size-4 text-pink-400 shrink-0" />
-                  </CardHeader>
-                  <CardContent>
-                    <div class="text-3xl font-bold tracking-tight">
-                      {{ store.overview?.active_days_count ?? 0 }}
-                    </div>
-                    <p class="mt-1 text-xs text-muted-foreground">days with activity logged</p>
-                  </CardContent>
-                </Card>
+                <div
+                  class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-pink-500 bg-card px-4 py-3.5"
+                >
+                  <div class="flex items-start justify-between">
+                    <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Active Days</p>
+                    <IconCalendarStats class="size-3.5 shrink-0 text-pink-400/60" />
+                  </div>
+                  <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                    {{ store.overview?.active_days_count ?? 0 }}
+                  </div>
+                  <p class="mt-0.5 text-xs text-muted-foreground">With activity</p>
+                </div>
               </div>
 
-              <!-- Status breakdown strip -->
-              <div class="flex items-center gap-6 rounded-xl border border-border bg-card px-5 py-3">
-                <span class="text-xs text-muted-foreground">Pipeline</span>
-                <div class="flex items-center gap-1.5">
-                  <span class="size-2 rounded-full bg-zinc-500" />
-                  <span class="text-sm font-semibold">{{ store.overview?.draft ?? 0 }}</span>
-                  <span class="text-xs text-muted-foreground">Draft</span>
+              <!-- Pipeline strip -->
+              <div class="rounded-xl border border-border bg-card px-4 py-4">
+                <div class="mb-3 flex items-center justify-between">
+                  <span class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Pipeline</span>
+                  <span class="text-xs text-muted-foreground">{{ store.overview?.total ?? 0 }} total</span>
                 </div>
-                <div class="flex items-center gap-1.5">
-                  <span class="size-2 rounded-full bg-blue-400" />
-                  <span class="text-sm font-semibold">{{ store.overview?.in_progress ?? 0 }}</span>
-                  <span class="text-xs text-muted-foreground">In Progress</span>
+                <div class="flex h-2.5 overflow-hidden rounded-full bg-muted/40">
+                  <div class="h-full bg-zinc-400/50 transition-all duration-500" :style="{ width: pctDraft + '%' }" />
+                  <div
+                    class="h-full bg-blue-400/80 transition-all duration-500"
+                    :style="{ width: pctInProgress + '%' }"
+                  />
+                  <div
+                    class="h-full bg-emerald-400 transition-all duration-500"
+                    :style="{ width: pctCompleted + '%' }"
+                  />
                 </div>
-                <div class="flex items-center gap-1.5">
-                  <span class="size-2 rounded-full bg-emerald-400" />
-                  <span class="text-sm font-semibold">{{ store.overview?.completed ?? 0 }}</span>
-                  <span class="text-xs text-muted-foreground">Completed</span>
-                </div>
-                <!-- Visual proportional bar -->
-                <div class="ml-auto flex h-2 w-32 overflow-hidden rounded-full bg-border">
-                  <div class="h-full bg-zinc-500/60 transition-all" :style="{ width: pctDraft + '%' }" />
-                  <div class="h-full bg-blue-400/80 transition-all" :style="{ width: pctInProgress + '%' }" />
-                  <div class="h-full bg-emerald-400/80 transition-all" :style="{ width: pctCompleted + '%' }" />
+                <div class="mt-3 grid grid-cols-3">
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="size-2 shrink-0 rounded-full bg-zinc-400/50" />
+                      <span class="text-xs text-muted-foreground">Draft</span>
+                    </div>
+                    <span class="text-sm font-semibold tabular-nums">{{ store.overview?.draft ?? 0 }}</span>
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="size-2 shrink-0 rounded-full bg-blue-400/80" />
+                      <span class="text-xs text-muted-foreground">In progress</span>
+                    </div>
+                    <span class="text-sm font-semibold tabular-nums">{{ store.overview?.in_progress ?? 0 }}</span>
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="size-2 shrink-0 rounded-full bg-emerald-400" />
+                      <span class="text-xs text-muted-foreground">Done</span>
+                    </div>
+                    <span class="text-sm font-semibold tabular-nums">{{ store.overview?.completed ?? 0 }}</span>
+                  </div>
                 </div>
               </div>
             </div>
-            <!-- end blur wrapper -->
           </div>
-          <!-- end relative wrapper -->
 
-          <!-- Row 2: Timeline chart -->
+          <!-- ── 2. Activity Timeline ────────────────────────────────────── -->
           <div class="relative">
             <div
               v-if="store.forbidden.timeline"
-              class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm"
+              class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 rounded-xl bg-background/70 backdrop-blur-sm"
             >
-              <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <IconLock class="size-4" />
-                Premium feature
-              </div>
+              <IconLock class="size-4 text-muted-foreground" />
+              <p class="text-sm font-medium">Premium feature</p>
               <Button size="sm" as-child>
                 <RouterLink to="/billing">Upgrade to unlock</RouterLink>
               </Button>
             </div>
             <div :class="store.forbidden.timeline ? 'blur-sm pointer-events-none select-none' : ''">
-              <Card class="border-border bg-card pt-0">
-                <CardHeader class="flex items-center gap-2 space-y-0 border-b border-border py-5 sm:flex-row">
-                  <div class="grid flex-1 gap-1">
-                    <CardTitle>Activity Timeline</CardTitle>
-                    <CardDescription>Created vs completed achievements over time</CardDescription>
-                  </div>
-                  <!-- Legend -->
-                  <div class="flex items-center gap-4 text-xs text-muted-foreground mr-2">
-                    <div class="flex items-center gap-1.5">
-                      <span class="inline-block size-2.5 rounded-full bg-[var(--chart-1)]" />
-                      Created
+              <Card class="border-border bg-card">
+                <CardHeader class="pb-0">
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <CardTitle class="text-base">Activity Timeline</CardTitle>
+                      <CardDescription class="mt-0.5">Created vs completed over time</CardDescription>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                      <span class="inline-block size-2.5 rounded-full bg-[var(--chart-2)]" />
-                      Completed
+                    <div class="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:gap-2">
+                      <!-- Grouping buttons -->
+                      <div
+                        v-if="!store.forbidden.timeline"
+                        class="flex overflow-hidden rounded-lg border border-border bg-muted/30"
+                      >
+                        <button
+                          v-for="opt in ['day', 'week', 'month']"
+                          :key="opt"
+                          class="px-3.5 py-1.5 text-xs font-medium capitalize transition-colors"
+                          :class="
+                            grouping === opt
+                              ? 'bg-primary text-primary-foreground'
+                              : 'text-muted-foreground hover:text-foreground'
+                          "
+                          @click="grouping = opt"
+                        >
+                          {{ opt }}
+                        </button>
+                      </div>
+                      <div
+                        v-else
+                        class="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground"
+                      >
+                        <IconLock class="size-3" />
+                        Monthly
+                        <span class="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+                          >Pro</span
+                        >
+                      </div>
+                      <!-- Legend -->
+                      <div class="flex items-center gap-3 text-xs text-muted-foreground">
+                        <div class="flex items-center gap-1.5">
+                          <span class="size-2 rounded-full bg-[var(--chart-1)]" />
+                          Created
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <span class="size-2 rounded-full bg-[var(--chart-2)]" />
+                          Completed
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  <!-- Grouping selector (premium) or lock badge (free) -->
-                  <div v-if="!store.forbidden.timeline" class="flex rounded-lg border border-border overflow-hidden">
-                    <button
-                      v-for="opt in ['day', 'week', 'month']"
-                      :key="opt"
-                      class="px-3 py-1 text-xs transition-colors capitalize"
-                      :class="
-                        grouping === opt
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:text-foreground'
-                      "
-                      @click="grouping = opt"
-                    >
-                      {{ opt }}
-                    </button>
-                  </div>
-                  <div
-                    v-else
-                    class="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1 text-xs text-muted-foreground"
-                  >
-                    <IconLock class="size-3" />
-                    Monthly
-                    <span class="ml-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                      Premium
-                    </span>
                   </div>
                 </CardHeader>
-                <CardContent class="px-2 pt-4 pb-4 sm:px-6 sm:pt-6">
+                <CardContent class="px-2 pb-4 pt-4 sm:px-5">
                   <div
                     v-if="!chartData.length"
-                    class="flex h-[250px] items-center justify-center text-sm text-muted-foreground"
+                    class="flex h-[180px] items-center justify-center text-sm text-muted-foreground sm:h-[240px]"
                   >
                     No timeline data available
                   </div>
-                  <ChartContainer v-else :config="chartConfig" class="aspect-auto h-[250px] w-full" :cursor="false">
-                    <VisXYContainer :data="chartData" :svg-defs="svgDefs" :margin="{ left: -40 }">
-                      <VisArea :x="(d, i) => i" :y="(d) => d.created" color="url(#fillCreated)" :opacity="0.6" />
-                      <VisLine
-                        :x="(d, i) => i"
-                        :y="(d) => d.created"
-                        :color="chartConfig.created.color"
-                        :line-width="1.5"
-                      />
-                      <VisArea :x="(d, i) => i" :y="(d) => d.completed" color="url(#fillCompleted)" :opacity="0.6" />
-                      <VisLine
-                        :x="(d, i) => i"
-                        :y="(d) => d.completed"
-                        :color="chartConfig.completed.color"
-                        :line-width="1.5"
-                      />
-                      <VisAxis
-                        type="x"
-                        :x="(d, i) => i"
-                        :tick-line="false"
-                        :domain-line="false"
-                        :grid-line="false"
-                        :num-ticks="6"
-                        :tick-format="(i) => chartData[Math.round(i)]?.period ?? ''"
-                      />
-                      <VisAxis type="y" :num-ticks="3" :tick-line="false" :domain-line="false" />
-                      <ChartTooltip />
-                      <ChartCrosshair
-                        :template="
-                          componentToString(chartConfig, ChartTooltipContent, {
-                            labelFormatter: (i) => chartData[Math.round(i)]?.period ?? '',
-                          })
-                        "
-                        :color="() => chartConfig.created.color"
-                      />
-                    </VisXYContainer>
-                  </ChartContainer>
+                  <ScrollAreaRoot v-else class="relative w-full overflow-hidden">
+                    <ScrollAreaViewport class="w-full">
+                      <ChartContainer
+                        :config="chartConfig"
+                        class="aspect-auto h-[180px] min-w-[480px] w-full sm:h-[240px]"
+                        :cursor="false"
+                      >
+                        <VisXYContainer :data="chartData" :svg-defs="svgDefs" :margin="{ left: -40 }">
+                          <VisArea :x="(d, i) => i" :y="(d) => d.created" color="url(#fillCreated)" :opacity="0.6" />
+                          <VisLine
+                            :x="(d, i) => i"
+                            :y="(d) => d.created"
+                            :color="chartConfig.created.color"
+                            :line-width="1.5"
+                          />
+                          <VisArea
+                            :x="(d, i) => i"
+                            :y="(d) => d.completed"
+                            color="url(#fillCompleted)"
+                            :opacity="0.6"
+                          />
+                          <VisLine
+                            :x="(d, i) => i"
+                            :y="(d) => d.completed"
+                            :color="chartConfig.completed.color"
+                            :line-width="1.5"
+                          />
+                          <VisAxis
+                            type="x"
+                            :x="(d, i) => i"
+                            :tick-line="false"
+                            :domain-line="false"
+                            :grid-line="false"
+                            :num-ticks="4"
+                            :tick-format="(i) => chartData[Math.round(i)]?.period ?? ''"
+                          />
+                          <VisAxis type="y" :num-ticks="3" :tick-line="false" :domain-line="false" />
+                          <ChartTooltip />
+                          <ChartCrosshair
+                            :template="
+                              componentToString(chartConfig, ChartTooltipContent, {
+                                labelFormatter: (i) => chartData[Math.round(i)]?.period ?? '',
+                              })
+                            "
+                            :color="() => chartConfig.created.color"
+                          />
+                        </VisXYContainer>
+                      </ChartContainer>
+                    </ScrollAreaViewport>
+                    <ScrollBar orientation="horizontal" />
+                    <ScrollAreaCorner />
+                  </ScrollAreaRoot>
                 </CardContent>
               </Card>
             </div>
-            <!-- end blur wrapper -->
           </div>
-          <!-- end relative wrapper -->
 
-          <!-- Portfolio Readiness (full width, premium gated) -->
+          <!-- ── 3. Portfolio Readiness ──────────────────────────────────── -->
           <div class="relative">
             <div :class="store.forbidden.portfolio ? 'blur-sm pointer-events-none select-none' : ''">
               <Card class="border-border bg-card">
-                <CardHeader class="border-b border-border pb-4">
-                  <CardTitle>Portfolio Readiness</CardTitle>
-                  <CardDescription>
-                    How many completed achievements are documented and portfolio-ready
-                  </CardDescription>
+                <CardHeader class="pb-4">
+                  <CardTitle class="text-base">Portfolio Readiness</CardTitle>
+                  <CardDescription class="mt-0.5">Evidence-backed, documentation-complete achievements</CardDescription>
                 </CardHeader>
-                <CardContent class="pt-5">
+                <CardContent class="pt-0">
                   <div
                     v-if="!store.portfolio || store.portfolio.total_completed === 0"
-                    class="py-8 text-center text-sm text-muted-foreground"
+                    class="py-10 text-center text-sm text-muted-foreground"
                   >
-                    Complete some achievements and add proofs to see your portfolio score.
+                    Complete achievements and add proofs to see your score.
                   </div>
-                  <div v-else class="grid grid-cols-1 gap-6 md:grid-cols-3">
-                    <!-- Col 1: Portfolio Score -->
-                    <div class="flex flex-col gap-4">
-                      <div>
-                        <div class="text-5xl font-bold tracking-tight">
-                          {{ (store.portfolio.portfolio_ready_share * 100).toFixed(0) + '%' }}
+                  <div v-else class="flex flex-col gap-5 md:grid md:grid-cols-3 md:gap-6">
+                    <!-- Score + Funnel: side by side on mobile -->
+                    <div class="grid grid-cols-2 gap-4 md:col-span-2 md:grid-cols-1 lg:grid-cols-2">
+                      <!-- Score -->
+                      <div class="flex flex-col gap-3">
+                        <div class="flex items-baseline gap-2">
+                          <span class="text-4xl font-bold tracking-tight tabular-nums">
+                            {{ (store.portfolio.portfolio_ready_share * 100).toFixed(0) }}%
+                          </span>
+                          <span class="text-xs text-muted-foreground">ready</span>
                         </div>
-                        <div class="mt-1 text-sm text-muted-foreground">Portfolio Ready</div>
+                        <div class="h-2 overflow-hidden rounded-full bg-muted/40">
+                          <div
+                            class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all duration-700"
+                            :style="{ width: (store.portfolio.portfolio_ready_share * 100).toFixed(1) + '%' }"
+                          />
+                        </div>
+                        <div class="space-y-1.5">
+                          <div class="flex items-center justify-between">
+                            <span class="text-xs text-muted-foreground">Full docs</span>
+                            <span class="text-xs font-medium">
+                              {{ store.portfolio.portfolio_ready_count }} / {{ store.portfolio.total_completed }}
+                            </span>
+                          </div>
+                          <div class="flex items-center justify-between">
+                            <span class="text-xs text-muted-foreground">Any evidence</span>
+                            <span class="text-xs font-medium">{{
+                              fmtRate(store.portfolio.funnel?.proof_coverage_rate)
+                            }}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div class="h-3 w-full overflow-hidden rounded-full bg-border">
+
+                      <!-- Funnel -->
+                      <div class="flex flex-col gap-1.5">
                         <div
-                          class="h-full rounded-full bg-gradient-to-r from-primary to-primary/50 transition-all"
-                          :style="{ width: (store.portfolio.portfolio_ready_share * 100).toFixed(1) + '%' }"
-                        />
-                      </div>
-                      <div class="flex flex-col gap-2 text-sm">
-                        <div class="flex items-center justify-between">
-                          <span class="text-xs text-muted-foreground">With full docs</span>
-                          <span class="font-medium">
-                            {{ store.portfolio.portfolio_ready_count }} of
-                            {{ store.portfolio.total_completed }} completed
-                          </span>
+                          class="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2.5"
+                        >
+                          <span class="text-xs text-muted-foreground">Completed</span>
+                          <span class="text-sm font-bold tabular-nums">{{
+                            store.portfolio.funnel.completed_total
+                          }}</span>
                         </div>
-                        <div class="flex items-center justify-between">
-                          <span class="text-xs text-muted-foreground">Have any evidence</span>
-                          <span class="font-medium">
-                            {{ fmtRate(store.portfolio.funnel?.proof_coverage_rate) }}
-                          </span>
+                        <div class="mx-auto h-4 w-px bg-border/60" />
+                        <div
+                          class="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2.5"
+                        >
+                          <span class="text-xs text-muted-foreground">With proof</span>
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs text-muted-foreground">{{
+                              fmtRate(store.portfolio.funnel.proof_coverage_rate)
+                            }}</span>
+                            <span class="text-sm font-bold tabular-nums">{{
+                              store.portfolio.funnel.with_any_proof
+                            }}</span>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-
-                    <!-- Col 2: Proof Funnel -->
-                    <div class="flex flex-col gap-2">
-                      <div
-                        class="flex items-center justify-between rounded-lg border border-border bg-background/40 px-4 py-2.5"
-                      >
-                        <span class="text-xs text-muted-foreground">Completed</span>
-                        <span class="text-sm font-bold">{{ store.portfolio.funnel.completed_total }}</span>
-                      </div>
-                      <div class="mx-auto h-4 w-px bg-border" />
-                      <div
-                        class="flex items-center justify-between rounded-lg border border-border bg-background/40 px-4 py-2.5"
-                      >
-                        <span class="text-xs text-muted-foreground">With any proof</span>
-                        <div class="flex items-center gap-2">
-                          <span class="text-xs text-muted-foreground">
-                            {{ fmtRate(store.portfolio.funnel.proof_coverage_rate) }}
-                          </span>
-                          <span class="text-sm font-bold">{{ store.portfolio.funnel.with_any_proof }}</span>
-                        </div>
-                      </div>
-                      <div class="mx-auto h-4 w-px bg-border" />
-                      <div
-                        class="flex items-center justify-between rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-2.5"
-                      >
-                        <span class="text-xs text-muted-foreground">Portfolio ready</span>
-                        <div class="flex items-center gap-2">
-                          <span class="text-xs text-emerald-400">
-                            {{ fmtRate(store.portfolio.funnel.ready_from_proof_rate) }}
-                          </span>
-                          <span class="text-sm font-bold text-emerald-400">
-                            {{ store.portfolio.funnel.portfolio_ready }}
-                          </span>
+                        <div class="mx-auto h-4 w-px bg-border/60" />
+                        <div
+                          class="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5"
+                        >
+                          <span class="text-xs text-muted-foreground">Portfolio ready</span>
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs text-emerald-400">{{
+                              fmtRate(store.portfolio.funnel.ready_from_proof_rate)
+                            }}</span>
+                            <span class="text-sm font-bold tabular-nums text-emerald-400">{{
+                              store.portfolio.funnel.portfolio_ready
+                            }}</span>
+                          </div>
                         </div>
                       </div>
                     </div>
 
-                    <!-- Col 3: By Type table -->
-                    <div>
+                    <!-- By Type -->
+                    <div class="border-t border-border pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+                      <p class="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        By Type
+                      </p>
                       <div v-if="!portfolioByType.length" class="py-4 text-center text-sm text-muted-foreground">
-                        No completed achievements yet.
+                        No data yet.
                       </div>
-                      <table v-else class="w-full text-sm">
-                        <thead>
-                          <tr class="border-b border-border">
-                            <th class="pb-2 text-left text-xs font-medium text-muted-foreground">Type</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">Done</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">Ready</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">Rate</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr
-                            v-for="item in portfolioByType"
-                            :key="item.type"
-                            class="border-b border-border/40 last:border-0"
-                          >
-                            <td class="py-2 font-medium">{{ item.label }}</td>
-                            <td class="py-2 text-right text-muted-foreground">{{ item.completed }}</td>
-                            <td class="py-2 text-right">{{ item.portfolio_ready }}</td>
-                            <td class="py-2 text-right">
+                      <div v-else class="space-y-3">
+                        <div v-for="item in portfolioByType" :key="item.type" class="flex items-center gap-3">
+                          <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                              <span class="truncate font-medium">{{ item.label }}</span>
                               <span
-                                class="text-xs"
+                                class="shrink-0 font-medium tabular-nums"
                                 :class="item.portfolio_ready_share > 0 ? 'text-emerald-400' : 'text-muted-foreground'"
                               >
                                 {{ fmtRate(item.portfolio_ready_share) }}
                               </span>
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
+                            </div>
+                            <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-muted/40">
+                              <div
+                                class="h-full rounded-full bg-emerald-400/60 transition-all"
+                                :style="{ width: fmtRate(item.portfolio_ready_share) }"
+                              />
+                            </div>
+                          </div>
+                          <span class="shrink-0 text-xs tabular-nums text-muted-foreground">
+                            {{ item.portfolio_ready }}/{{ item.completed }}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </CardContent>
               </Card>
             </div>
-            <!-- Premium overlay -->
             <div
               v-if="store.forbidden.portfolio"
-              class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm"
+              class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-xl bg-background/70 backdrop-blur-sm"
             >
-              <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <IconLock class="size-4" />
-                Premium feature
-              </div>
+              <IconLock class="size-4 text-muted-foreground" />
+              <p class="text-sm font-medium">Premium feature</p>
               <Button size="sm" as-child>
                 <RouterLink to="/billing">Upgrade to unlock</RouterLink>
               </Button>
             </div>
           </div>
 
-          <!-- Row 3: Period comparison + Skills table -->
-          <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <!-- Period comparison (premium gated) -->
+          <!-- ── 4. Period Comparison + Skills ──────────────────────────── -->
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2 sm:gap-5">
+            <!-- Period Comparison -->
             <div class="relative">
               <div :class="store.forbidden.comparison ? 'blur-sm pointer-events-none select-none' : ''">
                 <Card class="border-border bg-card">
-                  <CardHeader class="flex flex-row items-start justify-between border-b border-border pb-4">
-                    <div>
-                      <CardTitle>Period Comparison</CardTitle>
-                      <CardDescription>Current vs previous period</CardDescription>
-                    </div>
-                    <div class="flex rounded-lg border border-border overflow-hidden shrink-0">
-                      <button
-                        v-for="opt in [7, 30, 90]"
-                        :key="opt"
-                        class="px-3 py-1 text-xs transition-colors"
-                        :class="
-                          comparisonDays === opt
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:text-foreground'
-                        "
-                        @click="comparisonDays = opt"
-                      >
-                        {{ opt }}d
-                      </button>
+                  <CardHeader class="pb-4">
+                    <div class="flex items-start justify-between gap-3">
+                      <div>
+                        <CardTitle class="text-base">Period Comparison</CardTitle>
+                        <CardDescription class="mt-0.5">Current vs previous period</CardDescription>
+                      </div>
+                      <div class="flex overflow-hidden rounded-lg border border-border bg-muted/30">
+                        <button
+                          v-for="opt in [7, 30, 90]"
+                          :key="opt"
+                          class="px-3.5 py-1.5 text-xs font-medium transition-colors"
+                          :class="
+                            comparisonDays === opt
+                              ? 'bg-primary text-primary-foreground'
+                              : 'text-muted-foreground hover:text-foreground'
+                          "
+                          @click="comparisonDays = opt"
+                        >
+                          {{ opt }} days
+                        </button>
+                      </div>
                     </div>
                   </CardHeader>
-                  <CardContent class="pt-4">
-                    <div v-if="!store.comparison" class="text-sm text-muted-foreground">
+                  <CardContent class="p-0">
+                    <div v-if="!store.comparison" class="px-5 py-10 text-center text-sm text-muted-foreground">
                       No comparison data available
                     </div>
-                    <div v-else class="flex flex-col gap-4">
-                      <!-- Period columns -->
-                      <div class="grid grid-cols-2 gap-4">
-                        <!-- Current period -->
-                        <div>
-                          <p class="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                            Current
-                          </p>
-                          <p class="mb-3 text-xs text-muted-foreground/70">
-                            {{ fmtDate(store.comparison.current.start_date) }} -
-                            {{ fmtDate(store.comparison.current.end_date) }}
-                          </p>
-                          <div class="flex flex-col gap-2.5">
-                            <div class="flex items-center justify-between">
-                              <span class="text-xs text-muted-foreground">Created</span>
-                              <span class="text-sm font-semibold">
-                                {{ store.comparison.current.created }}
-                              </span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                              <span class="text-xs text-muted-foreground">Completed</span>
-                              <span class="text-sm font-semibold">
-                                {{ store.comparison.current.completed }}
-                              </span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                              <span class="text-xs text-muted-foreground">Rate</span>
-                              <span class="text-sm font-semibold">
-                                {{ fmtRate(store.comparison.current.completion_rate) }}
-                              </span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                              <span class="text-xs text-muted-foreground">Avg time</span>
-                              <span class="text-sm font-semibold">
-                                {{ fmtDays(store.comparison.current.avg_completion_time_days) }}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        <!-- Previous period -->
-                        <div>
-                          <p class="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                            Previous
-                          </p>
-                          <p class="mb-3 text-xs text-muted-foreground/70">
-                            {{ fmtDate(store.comparison.previous.start_date) }} -
-                            {{ fmtDate(store.comparison.previous.end_date) }}
-                          </p>
-                          <div class="flex flex-col gap-2.5">
-                            <div class="flex items-center justify-between">
-                              <span class="text-xs text-muted-foreground">Created</span>
-                              <span class="text-sm font-semibold">
-                                {{ store.comparison.previous.created }}
-                              </span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                              <span class="text-xs text-muted-foreground">Completed</span>
-                              <span class="text-sm font-semibold">
-                                {{ store.comparison.previous.completed }}
-                              </span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                              <span class="text-xs text-muted-foreground">Rate</span>
-                              <span class="text-sm font-semibold">
-                                {{ fmtRate(store.comparison.previous.completion_rate) }}
-                              </span>
-                            </div>
-                            <div class="flex items-center justify-between">
-                              <span class="text-xs text-muted-foreground">Avg time</span>
-                              <span class="text-sm font-semibold">
-                                {{ fmtDays(store.comparison.previous.avg_completion_time_days) }}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <!-- Diff indicators -->
-                      <div class="border-t border-border pt-4 flex flex-col gap-2.5">
-                        <div class="flex items-center justify-between">
-                          <span class="text-xs text-muted-foreground">Completed change</span>
+                    <div v-else>
+                      <table class="w-full text-sm">
+                        <thead>
+                          <tr class="border-b border-border">
+                            <th class="px-5 py-2.5 text-left text-xs text-muted-foreground"></th>
+                            <th class="px-4 py-2.5 text-right text-xs">
+                              <div class="font-semibold">Current</div>
+                              <div class="mt-0.5 text-[10px] font-normal text-muted-foreground/60">
+                                {{ fmtDateShort(store.comparison.current.start_date) }} -
+                                {{ fmtDateShort(store.comparison.current.end_date) }}
+                              </div>
+                            </th>
+                            <th class="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">
+                              <div>Previous</div>
+                              <div class="mt-0.5 text-[10px] font-normal text-muted-foreground/60">
+                                {{ fmtDateShort(store.comparison.previous.start_date) }} -
+                                {{ fmtDateShort(store.comparison.previous.end_date) }}
+                              </div>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr
+                            v-for="(row, i) in comparisonRows"
+                            :key="row.label"
+                            :class="i < comparisonRows.length - 1 ? 'border-b border-border/40' : ''"
+                          >
+                            <td class="px-5 py-2.5 text-xs text-muted-foreground">{{ row.label }}</td>
+                            <td class="px-4 py-2.5 text-right text-sm font-semibold tabular-nums">{{ row.curr }}</td>
+                            <td class="px-4 py-2.5 text-right text-sm tabular-nums text-muted-foreground">
+                              {{ row.prev }}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <!-- Diff tiles -->
+                      <div class="grid grid-cols-2 gap-3 border-t border-border p-4">
+                        <div class="flex flex-col gap-1 rounded-lg bg-muted/30 px-3 py-3">
+                          <p class="text-xs text-muted-foreground">Completed</p>
                           <div
-                            class="flex items-center gap-1 text-sm font-semibold"
+                            class="mt-0.5 flex items-center gap-1 text-sm font-bold"
                             :class="diffClass(store.comparison.completed_diff_percent)"
                           >
-                            <IconArrowUp v-if="store.comparison.completed_diff_percent >= 0" class="size-3" />
-                            <IconArrowDown v-else class="size-3" />
+                            <IconArrowUp v-if="store.comparison.completed_diff_percent >= 0" class="size-3.5" />
+                            <IconArrowDown v-else class="size-3.5" />
                             {{ fmtDiff(store.comparison.completed_diff_percent) }}
-                            <span class="ml-1 text-xs font-normal text-muted-foreground">
-                              ({{ store.comparison.completed_diff >= 0 ? '+' : ''
-                              }}{{ store.comparison.completed_diff }})
-                            </span>
                           </div>
+                          <p class="mt-0.5 text-[11px] text-muted-foreground">
+                            {{ store.comparison.completed_diff >= 0 ? '+' : ''
+                            }}{{ store.comparison.completed_diff }} absolute
+                          </p>
                         </div>
-                        <div class="flex items-center justify-between">
-                          <span class="text-xs text-muted-foreground">Completion rate change</span>
+                        <div class="flex flex-col gap-1 rounded-lg bg-muted/30 px-3 py-3">
+                          <p class="text-xs text-muted-foreground">Completion rate</p>
                           <div
-                            class="flex items-center gap-1 text-sm font-semibold"
+                            class="mt-0.5 flex items-center gap-1 text-sm font-bold"
                             :class="diffClass(store.comparison.completion_rate_diff)"
                           >
-                            <IconArrowUp v-if="store.comparison.completion_rate_diff >= 0" class="size-3" />
-                            <IconArrowDown v-else class="size-3" />
+                            <IconArrowUp v-if="store.comparison.completion_rate_diff >= 0" class="size-3.5" />
+                            <IconArrowDown v-else class="size-3.5" />
                             {{ fmtDiff(store.comparison.completion_rate_diff * 100) }}
                           </div>
+                          <p class="mt-0.5 text-[11px] text-muted-foreground">vs previous</p>
                         </div>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
               </div>
-              <!-- Premium overlay -->
               <div
                 v-if="store.forbidden.comparison"
-                class="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm"
+                class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-xl bg-background/70 backdrop-blur-sm"
               >
-                <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                  <IconLock class="size-4" />
-                  Premium feature
-                </div>
+                <IconLock class="size-4 text-muted-foreground" />
+                <p class="text-sm font-medium">Premium feature</p>
                 <Button size="sm" as-child>
                   <RouterLink to="/billing">Upgrade to unlock</RouterLink>
                 </Button>
               </div>
             </div>
 
-            <!-- Skills table (partially gated) -->
+            <!-- Top Skills & Tags -->
             <div class="relative">
               <div
                 v-if="store.forbidden.skills"
-                class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/60 backdrop-blur-sm"
+                class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 rounded-xl bg-background/70 backdrop-blur-sm"
               >
-                <div class="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                  <IconLock class="size-4" />
-                  Premium feature
-                </div>
+                <IconLock class="size-4 text-muted-foreground" />
+                <p class="text-sm font-medium">Premium feature</p>
                 <Button size="sm" as-child>
                   <RouterLink to="/billing">Upgrade to unlock</RouterLink>
                 </Button>
               </div>
               <div :class="store.forbidden.skills ? 'blur-sm pointer-events-none select-none' : ''">
                 <Card class="border-border bg-card">
-                  <CardHeader class="border-b border-border pb-4">
-                    <CardTitle>Top Skills &amp; Tags</CardTitle>
-                    <CardDescription>Sorted by completed achievements</CardDescription>
+                  <CardHeader class="pb-4">
+                    <CardTitle class="text-base">Top Skills &amp; Tags</CardTitle>
+                    <CardDescription class="mt-0.5">Sorted by completed achievements</CardDescription>
                   </CardHeader>
-                  <CardContent class="pt-4 pb-0">
+                  <CardContent class="p-0">
                     <div
                       v-if="!store.skills || !store.skills.length"
-                      class="py-8 text-center text-sm text-muted-foreground"
+                      class="px-5 py-10 text-center text-sm text-muted-foreground"
                     >
                       No skills data available
                     </div>
-                    <div v-else class="overflow-x-auto">
-                      <table class="w-full text-sm">
-                        <thead>
-                          <tr class="border-b border-border">
-                            <th class="pb-2 text-left text-xs font-medium text-muted-foreground">Tag</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">Total</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">Done</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">In Progress</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground pr-1">Rate</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">Avg Time</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">Last Active</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">7d</th>
-                            <th class="pb-2 text-right text-xs font-medium text-muted-foreground">30d</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <template v-for="(skill, index) in store.skills" :key="skill.name">
-                            <tr
-                              v-if="!store.forbidden.skills || index < 3"
-                              class="border-b border-border/40 last:border-0"
-                            >
-                              <td class="py-2.5 pr-2 font-medium">{{ skill.name }}</td>
-                              <td class="py-2.5 text-right text-muted-foreground">{{ skill.total }}</td>
-                              <td class="py-2.5 text-right font-medium">{{ skill.completed }}</td>
-                              <td class="py-2.5 text-right text-muted-foreground">
-                                {{ skill.in_progress ?? 0 }}
-                              </td>
-                              <td class="py-2.5 pr-1">
-                                <div class="flex flex-col items-end gap-1">
-                                  <span class="text-xs text-muted-foreground">
-                                    {{ fmtRate(skill.completion_rate) }}
+                    <div v-else>
+                      <!-- Mobile list (hidden sm+) -->
+                      <div class="flex flex-col sm:hidden">
+                        <template v-for="(skill, index) in store.skills" :key="skill.name + '-m'">
+                          <div
+                            v-if="!store.forbidden.skills || index < 3"
+                            class="flex items-center gap-3 border-b border-border/40 px-4 py-3 last:border-0"
+                          >
+                            <span class="w-5 shrink-0 text-center text-xs text-muted-foreground/40">{{
+                              index + 1
+                            }}</span>
+                            <div class="min-w-0 flex-1">
+                              <div class="flex items-center justify-between gap-2">
+                                <span class="truncate text-sm font-medium">{{ skill.name }}</span>
+                                <div class="flex shrink-0 items-center gap-2">
+                                  <span class="text-xs tabular-nums text-muted-foreground"
+                                    >{{ skill.completed }}/{{ skill.total }}</span
+                                  >
+                                  <span
+                                    v-if="skill.trend_7d != null"
+                                    class="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium"
+                                    :class="trendBadgeClass(skill.trend_7d)"
+                                  >
+                                    {{ fmtTrend(skill.trend_7d) }}
                                   </span>
-                                  <div class="h-1 w-16 overflow-hidden rounded-full bg-border">
-                                    <div
-                                      class="h-full rounded-full bg-primary/60 transition-all"
-                                      :style="{ width: fmtRate(skill.completion_rate) }"
-                                    />
-                                  </div>
                                 </div>
-                              </td>
-                              <td class="py-2.5 text-right text-muted-foreground">
-                                {{ fmtDays(skill.avg_completion_time_days) }}
-                              </td>
-                              <td class="py-2.5 text-right text-muted-foreground whitespace-nowrap">
-                                {{ fmtDate(skill.recent_activity_date) }}
-                              </td>
-                              <td class="py-2.5 text-right">
-                                <span
-                                  v-if="skill.trend_7d != null"
-                                  class="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium"
-                                  :class="trendBadgeClass(skill.trend_7d)"
-                                >
-                                  {{ fmtTrend(skill.trend_7d) }}
+                              </div>
+                              <div class="mt-2 flex items-center gap-2">
+                                <div class="h-1 flex-1 overflow-hidden rounded-full bg-muted/40">
+                                  <div
+                                    class="h-full rounded-full bg-primary/60 transition-all"
+                                    :style="{ width: fmtRate(skill.completion_rate) }"
+                                  />
+                                </div>
+                                <span class="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                                  {{ fmtRate(skill.completion_rate) }}
                                 </span>
-                                <span v-else class="text-xs text-muted-foreground">-</span>
-                              </td>
-                              <td class="py-2.5 text-right">
-                                <span
-                                  v-if="skill.trend_30d != null"
-                                  class="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium"
-                                  :class="trendBadgeClass(skill.trend_30d)"
-                                >
-                                  {{ fmtTrend(skill.trend_30d) }}
-                                </span>
-                                <span v-else class="text-xs text-muted-foreground">-</span>
-                              </td>
+                              </div>
+                            </div>
+                          </div>
+                        </template>
+                      </div>
+
+                      <!-- Desktop table (sm+) -->
+                      <ScrollArea class="hidden h-72 sm:block">
+                        <table class="w-full text-sm">
+                          <thead class="sticky top-0 bg-card">
+                            <tr class="border-b border-border">
+                              <th class="px-5 pb-2 pt-1 text-center text-xs font-medium text-muted-foreground">#</th>
+                              <th class="pb-2 pt-1 text-left text-xs font-medium text-muted-foreground">Tag</th>
+                              <th class="pb-2 pt-1 text-right text-xs font-medium text-muted-foreground">Done</th>
+                              <th
+                                class="hidden pb-2 pt-1 text-right text-xs font-medium text-muted-foreground md:table-cell"
+                              >
+                                Total
+                              </th>
+                              <th class="pb-2 pt-1 pr-5 text-right text-xs font-medium text-muted-foreground">Rate</th>
+                              <th
+                                class="hidden pb-2 pt-1 text-right text-xs font-medium text-muted-foreground lg:table-cell"
+                              >
+                                Avg time
+                              </th>
+                              <th class="pb-2 pt-1 pr-5 text-right text-xs font-medium text-muted-foreground">
+                                7 days
+                              </th>
+                              <th
+                                class="hidden pb-2 pt-1 pr-5 text-right text-xs font-medium text-muted-foreground md:table-cell"
+                              >
+                                30 days
+                              </th>
                             </tr>
-                          </template>
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            <template v-for="(skill, index) in store.skills" :key="skill.name">
+                              <tr
+                                v-if="!store.forbidden.skills || index < 3"
+                                class="border-b border-border/40 transition-colors last:border-0 hover:bg-muted/20"
+                              >
+                                <td class="px-5 py-2.5 text-center text-xs text-muted-foreground/40">
+                                  {{ index + 1 }}
+                                </td>
+                                <td class="py-2.5 pr-3 font-medium">{{ skill.name }}</td>
+                                <td class="py-2.5 text-right tabular-nums font-medium">{{ skill.completed }}</td>
+                                <td class="hidden py-2.5 text-right tabular-nums text-muted-foreground md:table-cell">
+                                  {{ skill.total }}
+                                </td>
+                                <td class="py-2.5 pr-5">
+                                  <div class="flex flex-col items-end gap-1">
+                                    <span class="text-xs tabular-nums text-muted-foreground">{{
+                                      fmtRate(skill.completion_rate)
+                                    }}</span>
+                                    <div class="h-1 w-16 overflow-hidden rounded-full bg-muted/40">
+                                      <div
+                                        class="h-full rounded-full bg-primary/60 transition-all"
+                                        :style="{ width: fmtRate(skill.completion_rate) }"
+                                      />
+                                    </div>
+                                  </div>
+                                </td>
+                                <td
+                                  class="hidden py-2.5 text-right tabular-nums text-xs text-muted-foreground lg:table-cell"
+                                >
+                                  {{ fmtDays(skill.avg_completion_time_days) }}
+                                </td>
+                                <td class="py-2.5 pr-5 text-right">
+                                  <span
+                                    v-if="skill.trend_7d != null"
+                                    class="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium"
+                                    :class="trendBadgeClass(skill.trend_7d)"
+                                  >
+                                    {{ fmtTrend(skill.trend_7d) }}
+                                  </span>
+                                  <span v-else class="text-xs text-muted-foreground">-</span>
+                                </td>
+                                <td class="hidden py-2.5 pr-5 text-right md:table-cell">
+                                  <span
+                                    v-if="skill.trend_30d != null"
+                                    class="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium"
+                                    :class="trendBadgeClass(skill.trend_30d)"
+                                  >
+                                    {{ fmtTrend(skill.trend_30d) }}
+                                  </span>
+                                  <span v-else class="text-xs text-muted-foreground">-</span>
+                                </td>
+                              </tr>
+                            </template>
+                          </tbody>
+                        </table>
+                      </ScrollArea>
                     </div>
-                    <!-- Gradient fade + upgrade CTA for free users with more than 3 skills -->
+
+                    <!-- Upgrade CTA for free users with more skills -->
                     <template v-if="store.forbidden.skills && store.skills && store.skills.length > 3">
-                      <div class="relative -mt-16 h-24 bg-gradient-to-t from-card to-transparent pointer-events-none" />
+                      <div class="pointer-events-none relative -mt-12 h-16 bg-gradient-to-t from-card to-transparent" />
                       <div class="flex justify-center pb-4">
                         <Button size="sm" variant="outline" as-child>
-                          <RouterLink to="/billing"> Unlock all {{ store.skills.length }} skills </RouterLink>
+                          <RouterLink to="/billing">Unlock all {{ store.skills.length }} skills</RouterLink>
                         </Button>
                       </div>
                     </template>
-                    <div v-else class="pb-4" />
+                    <div v-else class="pb-1" />
                   </CardContent>
                 </Card>
               </div>
-              <!-- end blur wrapper -->
             </div>
-            <!-- end relative wrapper -->
           </div>
+          <!-- end bottom grid -->
         </div>
       </ScrollArea>
     </SidebarInset>

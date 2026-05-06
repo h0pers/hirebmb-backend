@@ -128,6 +128,7 @@ class SubscriptionFeature(models.Model):
             # Achievements
             ("upload_documents", "Can upload achievement documents"),
             ("create_achievement_unlimited", "Can create unlimited achievements"),
+            ("parse_cv", "Can parse CV"),
         ]
 
     def __str__(self) -> str:

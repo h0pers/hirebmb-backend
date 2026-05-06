@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { useDebounceFn } from '@vueuse/core'
 import draggable from 'vuedraggable'
 import {
   IconSearch,
@@ -7,92 +8,253 @@ import {
   IconAdjustments,
   IconTrophy,
   IconX,
-  IconLayoutList,
-  IconArrowsHorizontal,
   IconChevronLeft,
-  IconChevronRight,
-  IconTable,
   IconPlus,
   IconCheck,
   IconClock,
   IconLoader2,
-  IconLock,
-  IconListTree,
   IconDots,
   IconTrash,
   IconCalendar,
+  IconUpload,
+  IconTable,
+  IconLayoutList,
+  IconLock,
+  IconPencil,
 } from '@tabler/icons-vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
+import BulkTable from '@/components/BulkTable.vue'
 import AchievementCard from '@/components/AchievementCard.vue'
 import AchievementFormSheet from '@/components/AchievementFormSheet.vue'
-import DataTable from '@/components/DataTable.vue'
+import CvImportSheet from '@/components/CvImportSheet.vue'
+import { CalendarDate } from '@internationalized/date'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { RangeCalendar } from '@/components/ui/range-calendar'
 
 import { useAchievementsStore } from '@/app/stores/achievements'
 import { useTimelineStore } from '@/app/stores/timeline'
-import { useAnalyticsStore } from '@/app/stores/analytics'
+import { useAuthStore } from '@/app/stores/auth'
 import { fmtDate, fmtDuration } from '@/app/lib/date.js'
 import { EVENT_TYPES, EVENT_TYPE_ENTRIES } from '@/app/lib/eventTypes.js'
+import { Feature } from '@/app/lib/features'
 
 const store = useAchievementsStore()
 const timeline = useTimelineStore()
-const analytics = useAnalyticsStore()
+const auth = useAuthStore()
+
+const canCreateUnlimited = computed(() => auth.hasFeature(Feature.CREATE_ACHIEVEMENT_UNLIMITED))
+const route = useRoute()
+const router = useRouter()
 
 const sectionsReady = ref(false)
+let _bulkEpoch = 0
 
-function currentFilters() {
-  return { search: search.value, type: typeFilter.value, status: statusFilter.value }
+// ─── Bulk edit mode ───────────────────────────────────────────────────────────
+
+const viewMode = ref(route.query.view === 'bulk' ? 'bulk' : 'feed')
+const selectedIds = ref(new Set())
+const batchLoading = ref(false)
+const bulkReady = ref(false)
+const bulkPage = ref(1)
+const bulkTableRef = ref(null)
+
+function clearSelection() {
+  selectedIds.value = new Set()
+  bulkTableRef.value?.clearSelection()
 }
 
-async function loadSections(filters = {}) {
-  const keys = ['unassigned', ...timeline.events.map((e) => String(e.id))]
-  await Promise.all(keys.map((key) => store.fetchSection(key, filters)))
-  sectionsReady.value = true
+async function handleBulkPageChange(page) {
+  bulkPage.value = page
+  bulkReady.value = false
+  const epoch = ++_bulkEpoch
+  await store.fetchAll(currentFilters(), page)
+  if (_bulkEpoch === epoch) bulkReady.value = true
+}
+
+watch(viewMode, async (mode) => {
+  if (mode === 'bulk') {
+    clearSelection()
+    bulkReady.value = false
+    bulkPage.value = 1
+    const epoch = ++_bulkEpoch
+    await store.fetchAll(currentFilters(), 1)
+    if (_bulkEpoch === epoch) bulkReady.value = true
+  } else {
+    store.resetAllSections()
+    sectionsReady.value = true  // sections reload lazily via observers
+  }
+})
+
+async function openBulkEdit() {
+  editingBulk.value = true
+  editingAchievement.value = null
+  sheetOpen.value = true
+}
+
+async function bulkAssignPosition(careerEventId) {
+  batchLoading.value = true
+  try {
+    await store.batch(
+      [...selectedIds.value].map((id) => ({ id, career_event: careerEventId })),
+      [],
+    )
+    clearSelection()
+  } finally {
+    batchLoading.value = false
+  }
+}
+
+async function bulkDelete() {
+  batchLoading.value = true
+  try {
+    await store.batch([], [...selectedIds.value])
+    clearSelection()
+  } finally {
+    batchLoading.value = false
+  }
+}
+
+function currentFilters() {
+  return {
+    search: search.value,
+    type: typeFilter.value,
+    status: statusFilter.value,
+    tags: tagsFilter.value,
+    completionDateFrom: completionDateFrom.value,
+    completionDateTo: completionDateTo.value,
+  }
+}
+
+function toggleTag(slug) {
+  tagsFilter.value = tagsFilter.value.includes(slug)
+    ? tagsFilter.value.filter((t) => t !== slug)
+    : [...tagsFilter.value, slug]
+}
+
+function toggleType(value) {
+  typeFilter.value = typeFilter.value.includes(value)
+    ? typeFilter.value.filter((t) => t !== value)
+    : [...typeFilter.value, value]
+}
+
+function toggleStatus(value) {
+  statusFilter.value = statusFilter.value.includes(value)
+    ? statusFilter.value.filter((s) => s !== value)
+    : [...statusFilter.value, value]
+}
+
+function clearFilters() {
+  search.value = ''
+  typeFilter.value = []
+  statusFilter.value = []
+  tagsFilter.value = []
+  dateRange.value = undefined
+  datePickerOpen.value = false
+}
+
+const sectionObservers = new Map()
+const visibleSectionKeys = new Set()
+
+function registerSectionObserver(el, key) {
+  sectionObservers.get(key)?.disconnect()
+  sectionObservers.delete(key)
+  if (!el) {
+    visibleSectionKeys.delete(key)
+    return
+  }
+  const obs = new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting) {
+        visibleSectionKeys.add(key)
+        const s = store.sectionState[key]
+        if (!s || s.page === 0) store.fetchSection(key, currentFilters())
+      } else {
+        visibleSectionKeys.delete(key)
+      }
+    },
+    { rootMargin: '200px' },
+  )
+  obs.observe(el)
+  sectionObservers.set(key, obs)
+}
+
+function reloadVisibleSections(filters) {
+  for (const key of visibleSectionKeys) {
+    store.fetchSection(key, filters)
+  }
 }
 
 onMounted(async () => {
-  await Promise.all([timeline.fetchAll(), analytics.fetchOverview()])
-  await loadSections()
+  const filters = currentFilters()
+  if (viewMode.value === 'bulk') {
+    await Promise.all([timeline.fetchAll(), store.fetchTags(), store.fetchStats(filters), store.fetchAll(filters, 1)])
+    bulkReady.value = true
+  } else {
+    await Promise.all([timeline.fetchAll(), store.fetchTags(), store.fetchStats(filters)])
+    sectionsReady.value = true  // sections load lazily as they enter viewport
+  }
 })
 
 // ─── Filters & sort ───────────────────────────────────────────────────────────
 
 const STATUS_OPTIONS = [
-  { value: 'All', label: 'All' },
   { value: 'completed', label: 'Completed' },
   { value: 'in_progress', label: 'In Progress' },
   { value: 'draft', label: 'Draft' },
 ]
 
-const SORT_OPTIONS = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'az', label: 'A - Z' },
-  { value: 'za', label: 'Z - A' },
-  { value: 'type', label: 'By type' },
-]
-
-const search = ref('')
-const typeFilter = ref('All')
-const statusFilter = ref('All')
-const sortBy = ref('newest')
+const asArray = (v) => (v == null ? [] : Array.isArray(v) ? v : [v])
+const search = ref(route.query.search ?? '')
+const typeFilter = ref(asArray(route.query.type))
+const statusFilter = ref(asArray(route.query.status))
+const tagsFilter = ref(asArray(route.query.tags))
+const completionDateFrom = ref(route.query.from ?? '')
+const completionDateTo = ref(route.query.to ?? '')
 const mobileFiltersOpen = ref(false)
-const viewMode = ref('grouped')
 
-// Flat views (feed/table/horizontal) load all achievements on first switch
-watch(viewMode, (mode) => {
-  if (mode !== 'grouped') store.fetchAll()
+function parseCalendarDate(str) {
+  if (!str) return undefined
+  const [y, m, d] = str.split('-').map(Number)
+  return new CalendarDate(y, m, d)
+}
+
+function fmtCalendarDate(d) {
+  return `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
+}
+
+const dateRange = ref(
+  completionDateFrom.value || completionDateTo.value
+    ? { start: parseCalendarDate(completionDateFrom.value), end: parseCalendarDate(completionDateTo.value) }
+    : undefined,
+)
+
+const datePickerOpen = ref(false)
+
+const dateRangeLabel = computed(() => {
+  if (!completionDateFrom.value && !completionDateTo.value) return null
+  const from = completionDateFrom.value ? fmtDate(completionDateFrom.value, '%b %-d, %Y') : '...'
+  const to = completionDateTo.value ? fmtDate(completionDateTo.value, '%b %-d, %Y') : '...'
+  return completionDateFrom.value === completionDateTo.value ? from : `${from} - ${to}`
 })
 
+watch(
+  dateRange,
+  (range) => {
+    completionDateFrom.value = range?.start ? fmtCalendarDate(range.start) : ''
+    completionDateTo.value = range?.end ? fmtCalendarDate(range.end) : ''
+    if (range?.start && range?.end) datePickerOpen.value = false
+  },
+  { deep: true },
+)
+
 const typeOptions = [
-  { value: 'All', label: 'All' },
   { value: 'skill', label: 'Skill' },
   { value: 'project', label: 'Project' },
   { value: 'cert', label: 'Certification' },
@@ -101,30 +263,9 @@ const typeOptions = [
   { value: 'other', label: 'Other' },
 ]
 
-const filteredAchievements = computed(() => {
-  let result = [...store.items]
-  if (search.value.trim()) {
-    const q = search.value.toLowerCase()
-    result = result.filter((a) => a.name.toLowerCase().includes(q) || (a.description ?? '').toLowerCase().includes(q))
-  }
-  if (typeFilter.value !== 'All') result = result.filter((a) => a.type === typeFilter.value)
-  if (statusFilter.value !== 'All') result = result.filter((a) => a.status === statusFilter.value)
-  if (sortBy.value === 'newest') result.sort((a, b) => b.id - a.id)
-  else if (sortBy.value === 'oldest') result.sort((a, b) => a.id - b.id)
-  else if (sortBy.value === 'az') result.sort((a, b) => a.name.localeCompare(b.name))
-  else if (sortBy.value === 'za') result.sort((a, b) => b.name.localeCompare(a.name))
-  else if (sortBy.value === 'type') result.sort((a, b) => a.type.localeCompare(b.type))
-  return result
-})
+// ─── Summary stats (from /achievements/stats/ — reflects current filters) ─────
 
-// ─── Summary stats (from analytics overview) ──────────────────────────────────
-
-const stats = computed(() => ({
-  total: analytics.overview?.total_achievements ?? 0,
-  completed: analytics.overview?.completed_achievements ?? 0,
-  in_progress: analytics.overview?.in_progress_achievements ?? 0,
-  draft: analytics.overview?.draft_achievements ?? 0,
-}))
+const stats = computed(() => store.stats ?? { total: 0, completed: 0, in_progress: 0, draft: 0 })
 
 // ─── Drag-and-drop ────────────────────────────────────────────────────────────
 
@@ -133,6 +274,23 @@ const collapsedSections = reactive(new Set())
 function toggleCollapse(key) {
   if (collapsedSections.has(key)) collapsedSections.delete(key)
   else collapsedSections.add(key)
+}
+
+const allSectionKeys = computed(() => [
+  ...visibleEvents.value.map((e) => sectionKey(e.id)),
+  ...(showUnassigned.value ? ['unassigned'] : []),
+])
+
+const allCollapsed = computed(
+  () => allSectionKeys.value.length > 0 && allSectionKeys.value.every((k) => collapsedSections.has(k)),
+)
+
+function toggleCollapseAll() {
+  if (allCollapsed.value) {
+    allSectionKeys.value.forEach((k) => collapsedSections.delete(k))
+  } else {
+    allSectionKeys.value.forEach((k) => collapsedSections.add(k))
+  }
 }
 
 const isDragging = ref(false)
@@ -172,21 +330,79 @@ function registerSentinel(el, key) {
   sentinelObservers.set(key, obs)
 }
 
-onUnmounted(() => sentinelObservers.forEach((obs) => obs.disconnect()))
+onUnmounted(() => {
+  sentinelObservers.forEach((obs) => obs.disconnect())
+  sectionObservers.forEach((obs) => obs.disconnect())
+})
 
-// Re-fetch all sections when filters change
-watch([search, typeFilter, statusFilter], () => {
-  sectionsReady.value = false
-  loadSections(currentFilters())
+// Re-fetch sections and stats when filters change
+const debouncedFetch = useDebounceFn(async () => {
+  const filters = currentFilters()
+  store.fetchStats(filters)
+  if (viewMode.value === 'feed') {
+    store.resetAllSections()
+    reloadVisibleSections(filters)
+  } else if (viewMode.value === 'bulk') {
+    bulkPage.value = 1
+    const epoch = ++_bulkEpoch
+    await store.fetchAll(filters, 1)
+    if (_bulkEpoch === epoch) bulkReady.value = true
+  }
+}, 300)
+
+watch([search, typeFilter, statusFilter, tagsFilter, completionDateFrom, completionDateTo], () => {
+  if (viewMode.value !== 'feed') bulkReady.value = false
+  debouncedFetch()
+})
+
+watch([search, typeFilter, statusFilter, tagsFilter, completionDateFrom, completionDateTo, viewMode], () => {
+  const query = {}
+  if (search.value) query.search = search.value
+  if (typeFilter.value.length) query.type = typeFilter.value
+  if (statusFilter.value.length) query.status = statusFilter.value
+  if (tagsFilter.value.length) query.tags = tagsFilter.value
+  if (completionDateFrom.value) query.from = completionDateFrom.value
+  if (completionDateTo.value) query.to = completionDateTo.value
+  if (viewMode.value === 'bulk') query.view = 'bulk'
+  router.replace({ query })
 })
 
 const hasActiveFilters = computed(
-  () => search.value.trim() !== '' || typeFilter.value !== 'All' || statusFilter.value !== 'All',
+  () =>
+    search.value.trim() !== '' ||
+    typeFilter.value.length > 0 ||
+    statusFilter.value.length > 0 ||
+    tagsFilter.value.length > 0 ||
+    completionDateFrom.value !== '' ||
+    completionDateTo.value !== '',
 )
-const visibleEvents = computed(() =>
-  hasActiveFilters.value ? timeline.events.filter((e) => sectionList(e.id).length > 0) : timeline.events,
-)
-const showUnassigned = computed(() => !hasActiveFilters.value || sectionList(null).length > 0)
+
+const activeFilterCount = computed(() => {
+  let count = 0
+  if (search.value.trim()) count++
+  count += typeFilter.value.length
+  count += statusFilter.value.length
+  count += tagsFilter.value.length
+  if (completionDateFrom.value || completionDateTo.value) count++
+  return count
+})
+
+// With lazy loading: show sections that are unloaded (page=0), loading, or have items.
+// Sections that have fully loaded with 0 results are hidden when filters are active.
+const visibleEvents = computed(() => {
+  if (!hasActiveFilters.value) return timeline.events
+  return timeline.events.filter((e) => {
+    const s = store.sectionState[sectionKey(e.id)]
+    if (!s || s.page === 0 || s.loading) return true
+    return s.items.length > 0
+  })
+})
+const showUnassigned = computed(() => {
+  if (!hasActiveFilters.value) return true
+  const s = store.sectionState['unassigned']
+  if (!s || s.page === 0 || s.loading) return true
+  return s.items.length > 0
+})
 
 function onDragStart() {
   isDragging.value = true
@@ -215,7 +431,8 @@ async function onSectionChange(targetId, { added, moved }) {
       await store.reorder(key, ids)
     }
   } catch {
-    await loadSections(currentFilters())
+    store.resetAllSections()
+    reloadVisibleSections(currentFilters())
   } finally {
     saving.value = false
   }
@@ -233,6 +450,12 @@ const dndOptions = {
   ghostClass: 'dnd-ghost',
   chosenClass: 'dnd-chosen',
   dragClass: 'dnd-drag',
+}
+
+async function onRemoveEvent(eventId) {
+  await timeline.remove(eventId)
+  store.resetAllSections()
+  reloadVisibleSections(currentFilters())
 }
 
 // ─── Inline career event editing ─────────────────────────────────────────────
@@ -324,30 +547,23 @@ async function commitNewEvent() {
   }
 }
 
-// ─── Horizontal carousel ──────────────────────────────────────────────────────
-
-const currentIndex = ref(0)
-const horizontalItems = computed(() => [...filteredAchievements.value].sort((a, b) => a.id - b.id))
-const currentCard = computed(() => horizontalItems.value[currentIndex.value] || null)
-const canGoPast = computed(() => currentIndex.value > 0)
-const canGoFuture = computed(() => currentIndex.value < horizontalItems.value.length - 1)
-function goPast() {
-  if (canGoPast.value) currentIndex.value--
-}
-function goFuture() {
-  if (canGoFuture.value) currentIndex.value++
-}
-watch(filteredAchievements, () => {
-  currentIndex.value = 0
-})
-
 // ─── Achievement form ─────────────────────────────────────────────────────────
 
 const sheetOpen = ref(false)
 const editingAchievement = ref(null)
+const editingBulk = ref(false)
 const defaultCareerEventId = ref(null)
+const cvImportOpen = ref(false)
+
+async function onCvImported() {
+  const filters = currentFilters()
+  await Promise.all([timeline.fetchAll(), store.fetchTags(), store.fetchStats(filters)])
+  store.resetAllSections()
+  reloadVisibleSections(filters)
+}
 
 function openNew(careerEventId = null) {
+  editingBulk.value = false
   editingAchievement.value = null
   defaultCareerEventId.value = careerEventId
   sheetOpen.value = true
@@ -359,31 +575,47 @@ function openNewFromMobile() {
 }
 
 function openEdit(achievement) {
+  editingBulk.value = false
   editingAchievement.value = achievement
   defaultCareerEventId.value = null
   sheetOpen.value = true
 }
 
 async function handleSave(data) {
-  if (data.id) {
+  if (editingBulk.value) {
+    batchLoading.value = true
+    try {
+      await store.batch(
+        [...selectedIds.value].map((id) => ({ id, ...data })),
+        [],
+      )
+      clearSelection()
+    } finally {
+      batchLoading.value = false
+    }
+  } else if (data.id) {
     await store.update(data.id, data)
   } else {
     await store.create(data)
   }
+  store.fetchStats(currentFilters())
+  store.fetchTags()
 }
 
 async function handleDuplicate(achievement) {
-  const { id: _id, created_at: _ca, updated_at: _ua, career_event_detail, ...rest } = achievement
+  const { id: _id, created_at: _ca, updated_at: _ua, ...rest } = achievement
   await store.create({
     ...rest,
     name: rest.name + ' (copy)',
     completion_date: rest.status === 'completed' ? rest.completion_date : null,
-    career_event: career_event_detail?.id ?? null,
   })
+  store.fetchStats(currentFilters())
 }
 
 async function handleDelete(id) {
   await store.remove(id)
+  store.fetchStats(currentFilters())
+  store.fetchTags()
 }
 </script>
 
@@ -395,68 +627,152 @@ async function handleDelete(id) {
 
       <div class="flex h-[calc(100svh-var(--header-height))] overflow-hidden">
         <!-- ── Main column ─────────────────────────────────────────── -->
-        <div class="flex-1 flex flex-col overflow-hidden">
+        <div class="flex-1 flex flex-col overflow-hidden min-w-0">
           <!-- Summary / view toggle bar -->
           <div
-            class="flex items-center gap-4 px-5 py-2.5 border-b border-white/[0.06] shrink-0 text-xs text-muted-foreground"
+            class="flex items-center gap-3 px-5 py-3.5 border-b border-white/[0.06] shrink-0 text-xs text-muted-foreground overflow-hidden"
           >
-            <span class="font-medium text-foreground">{{ stats.total }} achievements</span>
-            <template v-if="analytics.forbidden.overview">
-              <span class="text-white/20">·</span>
-              <RouterLink
-                to="/billing"
-                class="inline-flex items-center gap-1 text-yellow-400 hover:text-yellow-300 transition-colors"
-              >
-                <IconLock class="size-3" />Upgrade for insights
-              </RouterLink>
-            </template>
-            <template v-else-if="!analytics.forbidden.overview">
-              <span class="text-white/20">·</span>
+            <span class="font-medium text-foreground shrink-0">{{ stats.total }} achievements</span>
+            <!-- Desktop: full labels -->
+            <span class="text-white/20 hidden sm:inline">·</span>
+            <span class="hidden sm:inline-flex items-center gap-1 text-emerald-400 shrink-0">
+              <IconCheck class="size-3" />{{ stats.completed }} done
+            </span>
+            <span v-if="stats.in_progress" class="text-white/20 hidden sm:inline">·</span>
+            <span v-if="stats.in_progress" class="hidden sm:inline-flex items-center gap-1 text-blue-400 shrink-0">
+              {{ stats.in_progress }} in progress
+            </span>
+            <span class="text-white/20 hidden sm:inline">·</span>
+            <span class="hidden sm:inline-flex items-center gap-1 shrink-0">
+              <IconClock class="size-3" />{{ stats.draft }} draft
+            </span>
+            <!-- Mobile: icon + number only -->
+            <span class="inline-flex sm:hidden items-center gap-2">
               <span class="inline-flex items-center gap-1 text-emerald-400">
-                <IconCheck class="size-3" />{{ stats.completed }} done
+                <IconCheck class="size-3" />{{ stats.completed }}
               </span>
-              <span v-if="stats.in_progress" class="text-white/20">·</span>
               <span v-if="stats.in_progress" class="inline-flex items-center gap-1 text-blue-400">
-                {{ stats.in_progress }} in progress
+                <IconLoader2 class="size-3" />{{ stats.in_progress }}
               </span>
-              <span class="text-white/20">·</span>
-              <span class="inline-flex items-center gap-1"> <IconClock class="size-3" />{{ stats.draft }} draft </span>
-            </template>
-            <div class="ml-auto flex items-center gap-0.5">
+              <span class="inline-flex items-center gap-1"> <IconClock class="size-3" />{{ stats.draft }} </span>
+            </span>
+            <div class="ml-auto flex items-center gap-1.5 shrink-0">
               <button
-                v-for="[mode, icon, title] in [
-                  ['grouped', IconListTree, 'Grouped'],
-                  ['feed', IconLayoutList, 'Feed'],
-                  ['horizontal', IconArrowsHorizontal, 'Carousel'],
-                  ['table', IconTable, 'Table'],
-                ]"
-                :key="mode"
-                class="p-1.5 rounded-md transition-colors"
-                :class="
-                  viewMode === mode
-                    ? 'bg-secondary text-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'
-                "
-                :title="title"
-                @click="viewMode = mode"
+                v-if="viewMode === 'feed' && allSectionKeys.length > 0"
+                class="text-xs font-medium text-muted-foreground/60 hover:text-muted-foreground transition-colors hidden lg:block"
+                @click="toggleCollapseAll"
               >
-                <component :is="icon" class="size-4" />
+                {{ allCollapsed ? 'Expand all' : 'Collapse all' }}
+              </button>
+              <button
+                class="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                :title="viewMode === 'feed' ? 'Bulk edit' : 'Feed view'"
+                @click="viewMode = viewMode === 'feed' ? 'bulk' : 'feed'"
+              >
+                <IconTable v-if="viewMode === 'feed'" class="size-4" />
+                <IconLayoutList v-else class="size-4" />
               </button>
             </div>
           </div>
 
+          <!-- Limit notice -->
+          <div
+            v-if="!canCreateUnlimited"
+            class="flex items-center gap-2 px-5 py-2 border-b border-border/40 bg-amber-500/[0.03] shrink-0"
+          >
+            <IconLock class="size-3 text-amber-400/50 shrink-0" />
+            <span class="text-xs text-muted-foreground/70">
+              Free plan ·
+              <span class="tabular-nums font-medium text-muted-foreground">{{ stats.total }}</span> / {{ store.FREE_LIMIT }} achievements
+            </span>
+            <RouterLink
+              to="/billing"
+              class="ml-auto text-xs font-medium text-amber-400/70 hover:text-amber-400 transition-colors"
+            >
+              Upgrade →
+            </RouterLink>
+          </div>
+
           <!-- Loading -->
-          <div v-if="timeline.loading || !sectionsReady" class="flex-1 flex items-center justify-center">
+          <div
+            v-if="(viewMode === 'feed' && (timeline.loading || !sectionsReady)) || (viewMode === 'bulk' && !bulkReady)"
+            class="flex-1 flex items-center justify-center"
+          >
             <IconLoader2 class="size-6 animate-spin text-muted-foreground" />
           </div>
 
+          <!-- Bulk table view -->
+          <template v-else-if="viewMode === 'bulk'">
+            <BulkTable
+              ref="bulkTableRef"
+              :items="store.items"
+              :events="timeline.events"
+              :has-filter="hasActiveFilters"
+              :page="bulkPage"
+              :total="store.totalCount"
+              :page-size="store.BULK_PAGE_SIZE"
+              @selection-change="selectedIds = $event"
+              @edit="openEdit"
+              @update:page="handleBulkPageChange"
+            />
+            <!-- Bulk action bar -->
+            <Transition
+              enter-active-class="transition-all duration-200"
+              enter-from-class="opacity-0 translate-y-2"
+              leave-active-class="transition-all duration-150"
+              leave-to-class="opacity-0 translate-y-2"
+            >
+              <div
+                v-if="selectedIds.size > 0"
+                class="fixed bottom-4 sm:bottom-8 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-secondary border border-border text-xs shadow-lg overflow-x-auto"
+              >
+                <span class="text-muted-foreground font-medium px-1">{{ selectedIds.size }} selected</span>
+                <div class="w-px h-4 bg-border mx-0.5" />
+                <Button size="sm" variant="ghost" class="h-7 text-xs gap-1" :disabled="batchLoading" @click="openBulkEdit">
+                  <IconPencil class="size-3" /> Edit
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger as-child>
+                    <Button size="sm" variant="ghost" class="h-7 text-xs" :disabled="batchLoading">
+                      Assign position
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem @click="bulkAssignPosition(null)">Unassigned</DropdownMenuItem>
+                    <DropdownMenuItem v-for="e in timeline.events" :key="e.id" @click="bulkAssignPosition(e.id)">
+                      {{ e.title }}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <div class="w-px h-4 bg-border mx-0.5" />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  class="h-7 text-xs text-destructive hover:text-destructive gap-1"
+                  :disabled="batchLoading"
+                  @click="bulkDelete"
+                >
+                  <IconLoader2 v-if="batchLoading" class="size-3 animate-spin" />
+                  <IconTrash v-else class="size-3" />
+                  Delete
+                </Button>
+                <button
+                  class="ml-1 text-muted-foreground hover:text-foreground transition-colors"
+                  @click="clearSelection"
+                >
+                  <IconX class="size-3.5" />
+                </button>
+              </div>
+            </Transition>
+          </template>
+
           <template v-else>
-            <!-- ── Grouped (default) ──────────────────────────────── -->
-            <ScrollArea v-if="viewMode === 'grouped'" class="flex-1 min-h-0">
-              <div class="max-w-2xl mx-auto px-4 pb-8 pt-5 flex flex-col gap-8">
+            <!-- ── Grouped ────────────────────────────────────────── -->
+            <ScrollArea class="flex-1 min-h-0">
+              <div class="max-w-2xl mx-auto px-4 pt-5 pb-24 lg:pb-8 flex flex-col gap-8">
                 <!-- Add position CTA / inline draft form -->
                 <button
-                  v-if="!newEventDraft && !hasActiveFilters"
+                  v-if="!newEventDraft"
                   class="flex items-center gap-2 text-sm text-muted-foreground/40 hover:text-muted-foreground transition-colors py-1 group/add"
                   @click="startNewEvent"
                 >
@@ -564,6 +880,7 @@ async function handleDelete(id) {
                 <div
                   v-for="event in visibleEvents"
                   :key="event.id"
+                  :ref="(el) => registerSectionObserver(el, sectionKey(event.id))"
                   class="relative flex flex-col rounded-xl border border-border/50 bg-secondary/10 overflow-hidden transition-all duration-200"
                   :class="
                     isDragging && dragOverKey === sectionKey(event.id)
@@ -581,152 +898,153 @@ async function handleDelete(id) {
                   />
 
                   <!-- Section header -->
-                  <div class="flex items-start gap-3 group/row px-4 pt-4 pb-3">
-                    <!-- Type icon - click to change -->
-                    <DropdownMenu>
-                      <DropdownMenuTrigger as-child>
-                        <button
-                          class="mt-0.5 size-8 rounded-lg border border-border flex items-center justify-center shrink-0 hover:border-muted-foreground/40 transition-colors"
-                          title="Change type"
-                        >
-                          <component
-                            :is="EVENT_TYPES[event.type]?.icon ?? IconDots"
-                            class="size-4"
-                            :class="EVENT_TYPES[event.type]?.color"
-                          />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" class="w-44">
-                        <DropdownMenuItem
-                          v-for="[key, cfg] in EVENT_TYPE_ENTRIES"
-                          :key="key"
-                          @click="changeEventType(event.id, key)"
-                        >
-                          <component :is="cfg.icon" class="size-4 mr-2" :class="cfg.color" />
-                          {{ cfg.label }}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-
-                    <!-- Editable fields -->
-                    <div class="flex-1 min-w-0">
-                      <!-- Title -->
-                      <div class="flex items-center gap-2 flex-wrap min-h-[1.5rem]">
-                        <input
-                          v-if="isEditing(event.id, 'title')"
-                          v-model="editState.value"
-                          autofocus
-                          class="font-semibold text-sm bg-transparent outline-none border-b border-primary w-full max-w-xs pb-0.5"
-                          @blur="commitEdit(event.id, 'title')"
-                          @keydown.enter.prevent="commitEdit(event.id, 'title')"
-                          @keydown.escape.prevent="cancelEdit"
-                        />
-                        <span
-                          v-else
-                          class="font-semibold text-sm cursor-text rounded px-1 -mx-1 hover:bg-white/[0.06] transition-colors"
-                          @click="startEdit(event.id, 'title', event.title)"
-                          >{{ event.title }}</span
-                        >
-                        <span
-                          v-if="event.is_current && !isEditing(event.id, 'title')"
-                          class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-400/10 text-emerald-400 border border-emerald-400/20 shrink-0"
-                          >Current</span
-                        >
-                      </div>
-                      <!-- Organization -->
-                      <div class="mt-0.5">
-                        <input
-                          v-if="isEditing(event.id, 'organization')"
-                          v-model="editState.value"
-                          autofocus
-                          placeholder="Organization..."
-                          class="text-sm text-muted-foreground bg-transparent outline-none border-b border-primary/50 w-full max-w-xs pb-0.5"
-                          @blur="commitEdit(event.id, 'organization')"
-                          @keydown.enter.prevent="commitEdit(event.id, 'organization')"
-                          @keydown.escape.prevent="cancelEdit"
-                        />
-                        <span
-                          v-else
-                          class="text-sm cursor-text rounded px-1 -mx-1 hover:bg-white/[0.06] transition-colors"
-                          :class="event.organization ? 'text-muted-foreground' : 'text-muted-foreground/30 italic'"
-                          @click="startEdit(event.id, 'organization', event.organization ?? '')"
-                          >{{ event.organization || 'Add organization…' }}</span
-                        >
-                      </div>
-                      <!-- Dates -->
-                      <div class="flex items-center gap-1.5 mt-1.5 text-xs text-muted-foreground flex-wrap">
-                        <IconCalendar class="size-3 shrink-0" />
-                        <input
-                          v-if="isEditing(event.id, 'start_date')"
-                          v-model="editState.value"
-                          autofocus
-                          type="date"
-                          class="bg-transparent outline-none border-b border-primary/50 text-foreground text-xs"
-                          @blur="commitEdit(event.id, 'start_date')"
-                          @keydown.escape.prevent="cancelEdit"
-                        />
-                        <span
-                          v-else
-                          class="cursor-pointer hover:text-foreground transition-colors"
-                          @click="startEdit(event.id, 'start_date', event.start_date)"
-                          >{{ fmtDate(event.start_date) }}</span
-                        >
-                        <span class="text-muted-foreground/40">–</span>
-                        <input
-                          v-if="isEditing(event.id, 'end_date')"
-                          v-model="editState.value"
-                          autofocus
-                          type="date"
-                          class="bg-transparent outline-none border-b border-primary/50 text-foreground text-xs"
-                          @blur="commitEdit(event.id, 'end_date')"
-                          @keydown.escape.prevent="cancelEdit"
-                        />
-                        <span
-                          v-else
-                          class="cursor-pointer hover:text-foreground transition-colors"
-                          :class="event.is_current ? 'text-emerald-400/80' : ''"
-                          @click="startEdit(event.id, 'end_date', event.end_date ?? '')"
-                          >{{ fmtDate(event.end_date) }}</span
-                        >
-                        <span class="text-muted-foreground/30">·</span>
-                        <span class="text-muted-foreground/50">{{
-                          fmtDuration(event.start_date, event.end_date)
-                        }}</span>
-                      </div>
-                    </div>
-
-                    <!-- Actions -->
-                    <div class="flex items-center gap-1 shrink-0">
-                      <Button size="sm" variant="ghost" class="h-7 px-2 text-xs gap-1" @click="openNew(event.id)">
-                        <IconPlus class="size-3.5" /> Log win
-                      </Button>
+                  <div class="flex flex-col group/row px-4 pt-4 pb-3 gap-2">
+                    <!-- Top row: icon + title/org + actions -->
+                    <div class="flex items-start gap-3">
+                      <!-- Type icon - click to change -->
                       <DropdownMenu>
                         <DropdownMenuTrigger as-child>
                           <button
-                            class="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                            class="size-8 rounded-lg border border-border flex items-center justify-center shrink-0 hover:border-muted-foreground/40 transition-colors"
+                            title="Change type"
                           >
-                            <IconDots class="size-4" />
+                            <component
+                              :is="EVENT_TYPES[event.type]?.icon ?? IconDots"
+                              class="size-4"
+                              :class="EVENT_TYPES[event.type]?.color"
+                            />
                           </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" class="w-40">
+                        <DropdownMenuContent align="start" class="w-44">
                           <DropdownMenuItem
-                            class="text-destructive focus:text-destructive"
-                            @click="timeline.remove(event.id).then(() => store.fetchAll())"
+                            v-for="[key, cfg] in EVENT_TYPE_ENTRIES"
+                            :key="key"
+                            @click="changeEventType(event.id, key)"
                           >
-                            <IconTrash class="size-4 mr-2" /> Delete position
+                            <component :is="cfg.icon" class="size-4 mr-2" :class="cfg.color" />
+                            {{ cfg.label }}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      <button
-                        class="h-7 px-2 rounded-md flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                        @click="toggleCollapse(sectionKey(event.id))"
+
+                      <!-- Editable fields -->
+                      <div class="flex-1 min-w-0">
+                        <!-- Title -->
+                        <div class="flex items-center gap-2 flex-wrap min-h-[1.5rem]">
+                          <input
+                            v-if="isEditing(event.id, 'title')"
+                            v-model="editState.value"
+                            autofocus
+                            class="font-semibold text-sm bg-transparent outline-none border-b border-primary w-full max-w-xs pb-0.5"
+                            @blur="commitEdit(event.id, 'title')"
+                            @keydown.enter.prevent="commitEdit(event.id, 'title')"
+                            @keydown.escape.prevent="cancelEdit"
+                          />
+                          <span
+                            v-else
+                            class="font-semibold text-sm cursor-text rounded px-1 -mx-1 hover:bg-white/[0.06] active:bg-white/[0.06] transition-colors"
+                            @click="startEdit(event.id, 'title', event.title)"
+                            >{{ event.title }}</span
+                          >
+                          <span
+                            v-if="event.is_current && !isEditing(event.id, 'title')"
+                            class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-400/10 text-emerald-400 border border-emerald-400/20 shrink-0"
+                            >Current</span
+                          >
+                        </div>
+                        <!-- Organization -->
+                        <div class="mt-0.5">
+                          <input
+                            v-if="isEditing(event.id, 'organization')"
+                            v-model="editState.value"
+                            autofocus
+                            placeholder="Organization..."
+                            class="text-sm text-muted-foreground bg-transparent outline-none border-b border-primary/50 w-full max-w-xs pb-0.5"
+                            @blur="commitEdit(event.id, 'organization')"
+                            @keydown.enter.prevent="commitEdit(event.id, 'organization')"
+                            @keydown.escape.prevent="cancelEdit"
+                          />
+                          <span
+                            v-else
+                            class="text-sm cursor-text rounded px-1 -mx-1 hover:bg-white/[0.06] active:bg-white/[0.06] transition-colors"
+                            :class="event.organization ? 'text-muted-foreground' : 'text-muted-foreground/30 italic'"
+                            @click="startEdit(event.id, 'organization', event.organization ?? '')"
+                            >{{ event.organization || 'Add organization…' }}</span
+                          >
+                        </div>
+                      </div>
+
+                      <!-- Actions -->
+                      <div class="flex items-center gap-1 shrink-0">
+                        <Button size="sm" variant="ghost" class="h-7 px-2 text-xs gap-1" @click="openNew(event.id)">
+                          <IconPlus class="size-3.5" /><span class="hidden sm:inline">Log win</span>
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger as-child>
+                            <button
+                              class="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                            >
+                              <IconDots class="size-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" class="w-40">
+                            <DropdownMenuItem
+                              class="text-destructive focus:text-destructive"
+                              @click="onRemoveEvent(event.id)"
+                            >
+                              <IconTrash class="size-4 mr-2" /> Delete position
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                        <button
+                          class="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                          @click="toggleCollapse(sectionKey(event.id))"
+                        >
+                          <IconChevronLeft
+                            class="size-3.5 transition-transform duration-200"
+                            :class="collapsedSections.has(sectionKey(event.id)) ? '-rotate-90' : 'rotate-90'"
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Dates — aligned under org, spans full width -->
+                    <div class="flex items-center gap-1.5 text-xs text-muted-foreground pl-11">
+                      <IconCalendar class="size-3 shrink-0" />
+                      <input
+                        v-if="isEditing(event.id, 'start_date')"
+                        v-model="editState.value"
+                        autofocus
+                        type="date"
+                        class="bg-transparent outline-none border-b border-primary/50 text-foreground text-xs"
+                        @blur="commitEdit(event.id, 'start_date')"
+                        @keydown.escape.prevent="cancelEdit"
+                      />
+                      <span
+                        v-else
+                        class="cursor-pointer hover:text-foreground active:text-foreground transition-colors shrink-0"
+                        @click="startEdit(event.id, 'start_date', event.start_date)"
+                        >{{ fmtDate(event.start_date) }}</span
                       >
-                        <IconChevronLeft
-                          class="size-3.5 transition-transform duration-200"
-                          :class="collapsedSections.has(sectionKey(event.id)) ? '-rotate-90' : 'rotate-90'"
-                        />
-                        {{ collapsedSections.has(sectionKey(event.id)) ? 'Show' : 'Hide' }}
-                      </button>
+                      <span class="text-muted-foreground/40">–</span>
+                      <input
+                        v-if="isEditing(event.id, 'end_date')"
+                        v-model="editState.value"
+                        autofocus
+                        type="date"
+                        class="bg-transparent outline-none border-b border-primary/50 text-foreground text-xs"
+                        @blur="commitEdit(event.id, 'end_date')"
+                        @keydown.escape.prevent="cancelEdit"
+                      />
+                      <span
+                        v-else
+                        class="cursor-pointer hover:text-foreground active:text-foreground transition-colors shrink-0"
+                        :class="event.is_current ? 'text-emerald-400/80' : ''"
+                        @click="startEdit(event.id, 'end_date', event.end_date ?? '')"
+                        >{{ fmtDate(event.end_date) }}</span
+                      >
+                      <span class="text-muted-foreground/30">·</span>
+                      <span class="text-muted-foreground/50">{{ fmtDuration(event.start_date, event.end_date) }}</span>
                     </div>
                   </div>
 
@@ -767,6 +1085,14 @@ async function handleDelete(id) {
                           </template>
                         </draggable>
 
+                        <!-- First-load spinner -->
+                        <div
+                          v-if="store.sectionState[sectionKey(event.id)]?.loading && !sectionList(event.id).length"
+                          class="py-4 flex justify-center"
+                        >
+                          <IconLoader2 class="size-3.5 animate-spin text-muted-foreground/40" />
+                        </div>
+
                         <!-- Load-more sentinel (only when items exist and more are available) -->
                         <div
                           v-if="sectionList(event.id).length && store.sectionState[sectionKey(event.id)]?.hasMore"
@@ -779,9 +1105,9 @@ async function handleDelete(id) {
                           />
                         </div>
 
-                        <!-- Empty section placeholder -->
+                        <!-- Empty section placeholder (only after section has loaded) -->
                         <div
-                          v-if="!sectionList(event.id).length && !hasActiveFilters && !isDragging"
+                          v-if="!sectionList(event.id).length && (store.sectionState[sectionKey(event.id)]?.page ?? 0) > 0 && !store.sectionState[sectionKey(event.id)]?.loading && !hasActiveFilters && !isDragging"
                           class="flex items-center justify-between py-2.5 px-3 rounded-lg border border-dashed border-border/60 text-sm text-muted-foreground/60"
                         >
                           <span>No wins logged for this role yet.</span>
@@ -800,6 +1126,7 @@ async function handleDelete(id) {
                 <!-- Unassigned section (card style matching career events) -->
                 <div
                   v-if="showUnassigned"
+                  :ref="(el) => registerSectionObserver(el, 'unassigned')"
                   class="relative flex flex-col rounded-xl border border-border/50 bg-secondary/10 overflow-hidden transition-all duration-200"
                   :class="
                     isDragging && dragOverKey === 'unassigned'
@@ -870,6 +1197,14 @@ async function handleDelete(id) {
                           </template>
                         </draggable>
 
+                        <!-- First-load spinner -->
+                        <div
+                          v-if="store.sectionState['unassigned']?.loading && !sectionList(null).length"
+                          class="py-4 flex justify-center"
+                        >
+                          <IconLoader2 class="size-3.5 animate-spin text-muted-foreground/40" />
+                        </div>
+
                         <!-- Load-more sentinel -->
                         <div
                           v-if="sectionList(null).length && store.sectionState['unassigned']?.hasMore"
@@ -887,104 +1222,24 @@ async function handleDelete(id) {
                 </div>
               </div>
             </ScrollArea>
-
-            <!-- ── Flat feed ───────────────────────────────────────── -->
-            <ScrollArea v-else-if="viewMode === 'feed'" class="flex-1 min-h-0">
-              <div class="max-w-2xl mx-auto px-4 pb-6 pt-4 flex flex-col gap-6">
-                <AchievementCard
-                  v-for="item in filteredAchievements"
-                  :key="item.id"
-                  :achievement="item"
-                  @edit="openEdit"
-                  @duplicate="handleDuplicate"
-                  @delete="handleDelete"
-                />
-                <div
-                  v-if="filteredAchievements.length === 0"
-                  class="flex flex-col items-center justify-center gap-4 py-24 text-muted-foreground"
-                >
-                  <IconTrophy class="size-12 opacity-30" />
-                  <p class="text-sm">No achievements match your filters</p>
-                  <Button variant="outline" size="sm" @click="openNew()">
-                    <IconPlus class="size-4" /> Log your first win
-                  </Button>
-                </div>
-              </div>
-            </ScrollArea>
-
-            <!-- ── Carousel ────────────────────────────────────────── -->
-            <div v-else-if="viewMode === 'horizontal'" class="flex-1 flex flex-col overflow-hidden">
-              <div
-                class="flex justify-between px-8 pb-1 pt-3 text-[11px] text-muted-foreground/50 uppercase tracking-widest shrink-0"
-              >
-                <span>← Past</span>
-                <span>{{ currentIndex + 1 }} / {{ horizontalItems.length }}</span>
-                <span>Future →</span>
-              </div>
-              <div class="flex-1 flex items-center gap-3 px-4 min-h-0">
-                <button
-                  class="shrink-0 size-9 flex items-center justify-center rounded-full border border-border transition-colors hover:bg-secondary disabled:opacity-25 disabled:cursor-not-allowed"
-                  :disabled="!canGoPast"
-                  @click="goPast"
-                >
-                  <IconChevronLeft class="size-5" />
-                </button>
-                <ScrollArea class="flex-1 min-w-0 max-h-full py-2">
-                  <AchievementCard
-                    v-if="currentCard"
-                    :achievement="currentCard"
-                    @edit="openEdit"
-                    @duplicate="handleDuplicate"
-                    @delete="handleDelete"
-                  />
-                  <div v-else class="flex flex-col items-center justify-center gap-4 py-24 text-muted-foreground">
-                    <IconTrophy class="size-12 opacity-30" />
-                    <p class="text-sm">No achievements match your filters</p>
-                  </div>
-                </ScrollArea>
-                <button
-                  class="shrink-0 size-9 flex items-center justify-center rounded-full border border-border transition-colors hover:bg-secondary disabled:opacity-25 disabled:cursor-not-allowed"
-                  :disabled="!canGoFuture"
-                  @click="goFuture"
-                >
-                  <IconChevronRight class="size-5" />
-                </button>
-              </div>
-              <div class="flex items-center justify-center gap-1.5 py-3 shrink-0">
-                <button
-                  v-for="(_, i) in horizontalItems"
-                  :key="i"
-                  class="rounded-full transition-all"
-                  :class="
-                    i === currentIndex
-                      ? 'w-4 h-1.5 bg-primary'
-                      : 'w-1.5 h-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50'
-                  "
-                  @click="currentIndex = i"
-                />
-              </div>
-            </div>
-
-            <!-- ── Table ──────────────────────────────────────────── -->
-            <ScrollArea v-else class="flex-1 min-h-0 py-4">
-              <DataTable />
-            </ScrollArea>
           </template>
         </div>
 
         <!-- ── Filter panel ────────────────────────────────────────── -->
         <div
           class="w-72 shrink-0 border-l border-border bg-card/30 flex-col hidden lg:flex"
-          :class="{ '!flex': mobileFiltersOpen }"
         >
           <div class="p-4 border-b border-border flex flex-col gap-3">
             <div class="flex items-center justify-between">
               <span class="text-sm font-medium">Achievements</span>
               <span class="text-xs text-muted-foreground bg-secondary rounded-full px-2 py-0.5 font-mono">
-                {{ filteredAchievements.length }}/{{ store.items.length }}
+                {{ stats.total }}
               </span>
             </div>
             <Button size="sm" class="w-full gap-1.5" @click="openNew()"> <IconPlus class="size-4" /> Log win </Button>
+            <Button size="sm" variant="outline" class="w-full gap-1.5" @click="cvImportOpen = true">
+              <IconUpload class="size-4" /> Import CV
+            </Button>
           </div>
           <ScrollArea class="flex-1 min-h-0">
             <div class="p-4 flex flex-col gap-4">
@@ -995,18 +1250,40 @@ async function handleDelete(id) {
                 <Input v-model="search" placeholder="Search achievements..." class="pl-8" />
               </div>
               <div class="flex flex-col gap-2">
+                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Completion date</span>
+                <Popover v-model:open="datePickerOpen">
+                  <PopoverTrigger as-child>
+                    <button
+                      class="flex items-center gap-2 w-full px-3 py-2 rounded-md border text-sm transition-colors text-left"
+                      :class="dateRangeLabel ? 'border-primary/40 text-foreground bg-primary/5' : 'border-border text-muted-foreground hover:border-muted-foreground/40'"
+                    >
+                      <IconCalendar class="size-3.5 shrink-0" />
+                      <span class="flex-1 truncate text-xs">{{ dateRangeLabel ?? 'Pick date range…' }}</span>
+                      <IconX
+                        v-if="dateRangeLabel"
+                        class="size-3.5 shrink-0 text-muted-foreground hover:text-foreground"
+                        @click.stop="dateRange = undefined"
+                      />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent side="left" align="start" class="w-auto p-2">
+                    <RangeCalendar v-model="dateRange" />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div class="flex flex-col gap-2">
                 <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Type</span>
                 <div class="flex flex-wrap gap-1.5">
                   <button
                     v-for="opt in typeOptions"
                     :key="opt.value"
-                    class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                    class="px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
                     :class="
-                      typeFilter === opt.value
+                      typeFilter.includes(opt.value)
                         ? 'bg-primary text-primary-foreground border-primary'
                         : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
                     "
-                    @click="typeFilter = opt.value"
+                    @click="toggleType(opt.value)"
                   >
                     {{ opt.label }}
                   </button>
@@ -1018,136 +1295,216 @@ async function handleDelete(id) {
                   <button
                     v-for="s in STATUS_OPTIONS"
                     :key="s.value"
-                    class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                    class="px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
                     :class="
-                      statusFilter === s.value
+                      statusFilter.includes(s.value)
                         ? 'bg-primary text-primary-foreground border-primary'
                         : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
                     "
-                    @click="statusFilter = s.value"
+                    @click="toggleStatus(s.value)"
                   >
                     {{ s.label }}
                   </button>
                 </div>
               </div>
-              <div class="flex flex-col gap-2">
-                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Sort</span>
-                <Select v-model="sortBy">
-                  <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem v-for="opt in SORT_OPTIONS" :key="opt.value" :value="opt.value">{{
-                      opt.label
-                    }}</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div v-if="store.availableTags.length" class="flex flex-col gap-2">
+                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Tags</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="tag in store.availableTags"
+                    :key="tag.slug"
+                    class="px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                    :class="
+                      tagsFilter.includes(tag.slug)
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
+                    "
+                    @click="toggleTag(tag.slug)"
+                  >
+                    {{ tag.name }}
+                  </button>
+                </div>
               </div>
             </div>
           </ScrollArea>
-          <div class="p-4 border-t border-border mt-auto">
-            <Button variant="outline" size="sm" class="w-full gap-2">
-              <IconDownload class="size-4" /> Export PDF
+          <div class="p-4 border-t border-border mt-auto flex flex-col gap-2">
+            <Button v-if="hasActiveFilters" variant="destructive" size="sm" class="w-full gap-2" @click="clearFilters">
+              <IconX class="size-4" /> Clear filters
+            </Button>
+            <Button variant="outline" size="sm" class="w-full gap-2" as-child>
+              <RouterLink to="/reports"><IconDownload class="size-4" /> Export PDF</RouterLink>
             </Button>
           </div>
         </div>
       </div>
 
-      <!-- Mobile filter button -->
-      <button
-        class="fixed bottom-6 right-6 z-50 lg:hidden size-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center"
-        @click="mobileFiltersOpen = !mobileFiltersOpen"
-      >
-        <IconX v-if="mobileFiltersOpen" class="size-5" />
-        <IconAdjustments v-else class="size-5" />
-      </button>
-      <div
-        v-if="mobileFiltersOpen"
-        class="fixed inset-0 z-40 bg-black/50 lg:hidden"
-        @click="mobileFiltersOpen = false"
-      />
-      <div
-        v-show="mobileFiltersOpen"
-        class="fixed inset-y-0 right-0 z-50 w-80 bg-card border-l border-border flex flex-col lg:hidden"
-      >
-        <div class="p-4 border-b border-border flex flex-col gap-3">
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-medium">Achievements</span>
-            <span class="text-xs text-muted-foreground bg-secondary rounded-full px-2 py-0.5 font-mono"
-              >{{ filteredAchievements.length }}/{{ store.items.length }}</span
-            >
-          </div>
-          <Button size="sm" class="w-full gap-1.5" @click="openNewFromMobile">
-            <IconPlus class="size-4" /> Log win
-          </Button>
-        </div>
-        <ScrollArea class="flex-1 min-h-0">
-          <div class="p-4 flex flex-col gap-4">
-            <div class="relative">
-              <IconSearch
-                class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
-              />
-              <Input v-model="search" placeholder="Search achievements..." class="pl-8" />
-            </div>
-            <div class="flex flex-col gap-2">
-              <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Type</span>
-              <div class="flex flex-wrap gap-1.5">
-                <button
-                  v-for="opt in typeOptions"
-                  :key="opt.value"
-                  class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer"
-                  :class="
-                    typeFilter === opt.value
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
-                  "
-                  @click="typeFilter = opt.value"
-                >
-                  {{ opt.label }}
-                </button>
-              </div>
-            </div>
-            <div class="flex flex-col gap-2">
-              <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Status</span>
-              <div class="flex flex-wrap gap-1.5">
-                <button
-                  v-for="s in STATUS_OPTIONS"
-                  :key="s.value"
-                  class="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer"
-                  :class="
-                    statusFilter === s.value
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
-                  "
-                  @click="statusFilter = s.value"
-                >
-                  {{ s.label }}
-                </button>
-              </div>
-            </div>
-            <div class="flex flex-col gap-2">
-              <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Sort</span>
-              <Select v-model="sortBy"
-                ><SelectTrigger class="w-full"><SelectValue /></SelectTrigger
-                ><SelectContent
-                  ><SelectItem v-for="opt in SORT_OPTIONS" :key="opt.value" :value="opt.value">{{
-                    opt.label
-                  }}</SelectItem></SelectContent
-                ></Select
-              >
-            </div>
-          </div>
-        </ScrollArea>
-        <div class="p-4 border-t border-border mt-auto">
-          <Button variant="outline" size="sm" class="w-full gap-2"><IconDownload class="size-4" /> Export PDF</Button>
-        </div>
+      <!-- Mobile FABs -->
+      <div class="fixed bottom-6 right-4 z-50 lg:hidden flex items-center gap-2">
+        <button
+          class="h-11 px-4 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center gap-2 text-sm font-medium"
+          @click="openNewFromMobile"
+        >
+          <IconPlus class="size-4" /> Log win
+        </button>
+        <button
+          class="relative size-11 rounded-full bg-card border border-border shadow-lg flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+          @click="mobileFiltersOpen = !mobileFiltersOpen"
+        >
+          <IconX v-if="mobileFiltersOpen" class="size-5" />
+          <IconAdjustments v-else class="size-5" />
+          <span
+            v-if="activeFilterCount > 0 && !mobileFiltersOpen"
+            class="absolute -top-1 -right-1 size-4 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center"
+          >
+            {{ activeFilterCount }}
+          </span>
+        </button>
       </div>
+
+      <!-- Mobile filter backdrop -->
+      <Transition
+        enter-active-class="transition-opacity duration-200"
+        enter-from-class="opacity-0"
+        leave-active-class="transition-opacity duration-200"
+        leave-to-class="opacity-0"
+      >
+        <div
+          v-if="mobileFiltersOpen"
+          class="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          @click="mobileFiltersOpen = false"
+        />
+      </Transition>
+
+      <!-- Mobile filter bottom sheet -->
+      <Transition
+        enter-active-class="transition-transform duration-300 ease-out"
+        enter-from-class="translate-y-full"
+        leave-active-class="transition-transform duration-200 ease-in"
+        leave-to-class="translate-y-full"
+      >
+        <div
+          v-if="mobileFiltersOpen"
+          class="fixed inset-x-0 bottom-0 z-50 bg-card border-t border-border rounded-t-2xl flex flex-col lg:hidden max-h-[80svh]"
+        >
+          <!-- drag handle -->
+          <div class="flex justify-center pt-3 pb-1 shrink-0">
+            <div class="w-10 h-1 rounded-full bg-border" />
+          </div>
+          <div class="px-4 pb-3 border-b border-border flex items-center justify-between shrink-0">
+            <span class="text-sm font-medium">Filters</span>
+            <button
+              class="text-muted-foreground hover:text-foreground transition-colors"
+              @click="mobileFiltersOpen = false"
+            >
+              <IconX class="size-4" />
+            </button>
+          </div>
+          <ScrollArea class="flex-1 min-h-0">
+            <div class="p-4 flex flex-col gap-4 pb-[env(safe-area-inset-bottom,1rem)]">
+              <div class="relative">
+                <IconSearch
+                  class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
+                />
+                <Input v-model="search" placeholder="Search achievements..." class="pl-8" />
+              </div>
+              <div class="flex flex-col gap-2">
+                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Completion date</span>
+                <button
+                  class="flex items-center gap-2 w-full px-3 py-2 rounded-md border text-sm transition-colors text-left"
+                  :class="dateRangeLabel ? 'border-primary/40 text-foreground bg-primary/5' : 'border-border text-muted-foreground hover:border-muted-foreground/40'"
+                  @click="datePickerOpen = !datePickerOpen"
+                >
+                  <IconCalendar class="size-3.5 shrink-0" />
+                  <span class="flex-1 truncate text-xs">{{ dateRangeLabel ?? 'Pick date range…' }}</span>
+                  <IconX
+                    v-if="dateRangeLabel"
+                    class="size-3.5 shrink-0 text-muted-foreground hover:text-foreground"
+                    @click.stop="dateRange = undefined; datePickerOpen = false"
+                  />
+                </button>
+                <RangeCalendar v-if="datePickerOpen" v-model="dateRange" class="w-full" />
+              </div>
+              <div class="flex flex-col gap-2">
+                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Type</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="opt in typeOptions"
+                    :key="opt.value"
+                    class="px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                    :class="
+                      typeFilter.includes(opt.value)
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
+                    "
+                    @click="toggleType(opt.value)"
+                  >
+                    {{ opt.label }}
+                  </button>
+                </div>
+              </div>
+              <div class="flex flex-col gap-2">
+                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Status</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="s in STATUS_OPTIONS"
+                    :key="s.value"
+                    class="px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                    :class="
+                      statusFilter.includes(s.value)
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
+                    "
+                    @click="toggleStatus(s.value)"
+                  >
+                    {{ s.label }}
+                  </button>
+                </div>
+              </div>
+              <div v-if="store.availableTags.length" class="flex flex-col gap-2">
+                <span class="text-xs font-medium text-muted-foreground uppercase tracking-widest">Tags</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="tag in store.availableTags"
+                    :key="tag.slug"
+                    class="px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer"
+                    :class="
+                      tagsFilter.includes(tag.slug)
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-secondary text-secondary-foreground border-transparent hover:bg-secondary/80'
+                    "
+                    @click="toggleTag(tag.slug)"
+                  >
+                    {{ tag.name }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </ScrollArea>
+          <div class="p-4 border-t border-border flex flex-col gap-2 shrink-0">
+            <Button v-if="hasActiveFilters" variant="destructive" size="sm" class="w-full gap-2" @click="clearFilters">
+              <IconX class="size-4" /> Clear filters
+            </Button>
+            <Button size="sm" variant="outline" class="w-full gap-1.5" @click="cvImportOpen = true; mobileFiltersOpen = false">
+              <IconUpload class="size-4" /> Import CV
+            </Button>
+            <Button variant="outline" size="sm" class="w-full gap-2" as-child>
+              <RouterLink to="/reports"><IconDownload class="size-4" /> Export PDF</RouterLink>
+            </Button>
+          </div>
+        </div>
+      </Transition>
 
       <!-- Achievement form sheet -->
       <AchievementFormSheet
-        v-model:open="sheetOpen"
+        :open="sheetOpen"
         :achievement="editingAchievement"
         :default-career-event-id="defaultCareerEventId"
+        :bulk-mode="editingBulk"
+        :bulk-count="selectedIds.size"
+        @update:open="(val) => { sheetOpen = val; if (!val) editingBulk = false }"
         @save="handleSave"
       />
+      <CvImportSheet v-model:open="cvImportOpen" @imported="onCvImported" />
     </SidebarInset>
   </SidebarProvider>
 </template>

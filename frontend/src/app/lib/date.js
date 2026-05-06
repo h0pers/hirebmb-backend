@@ -1,9 +1,9 @@
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+import strftime from 'strftime'
 
-export function fmtDate(str) {
+export function fmtDate(str, format = '%b %Y') {
   if (!str) return 'Present'
-  const [y, m] = str.split('-').map(Number)
-  return `${MONTHS[m - 1]} ${y}`
+  const [y, m, d] = str.split('-').map(Number)
+  return strftime(format, new Date(y, m - 1, d))
 }
 
 export function fmtDuration(startStr, endStr) {

@@ -1,14 +1,17 @@
 const BASE_URL = '/api/v1'
 
 async function request(path, options = {}) {
+  const isFormData = options.body instanceof FormData
   const response = await fetch(`${BASE_URL}${path}`, {
     credentials: 'same-origin',
     headers: {
-      'Content-Type': 'application/json',
+      ...(!isFormData && { 'Content-Type': 'application/json' }),
       ...options.headers,
     },
     ...options,
   })
+
+  if (options?.rawResponse) return response
 
   if (response.status === 204) return null
 
@@ -30,7 +33,16 @@ export const api = {
   put: (path, body) => request(path, { method: 'PUT', body: JSON.stringify(body) }),
   patch: (path, body) => request(path, { method: 'PATCH', body: JSON.stringify(body) }),
   delete: (path) => request(path, { method: 'DELETE' }),
+  postForm: (path, formData, signal = null) =>
+    request(path, { method: 'POST', body: formData, ...(signal !== null && { signal }) }),
   sse: (path) => new EventSource(`${BASE_URL}${path}`),
+  postStream: (path, body = null, signal = null) =>
+    request(path, {
+      method: 'POST',
+      ...(body !== null && { body: JSON.stringify(body) }),
+      ...(signal !== null && { signal }),
+      rawResponse: true,
+    }),
 }
 
 export function isForbidden(e) {

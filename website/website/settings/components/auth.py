@@ -1,13 +1,15 @@
+from django.urls import reverse_lazy
+
 from website.settings import env
 
-SIMPLE_JWT = {}
+AUTH_USER_MODEL = "authentication.CustomUser"
 
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
-# Email change via verification flow
 ACCOUNT_CHANGE_EMAIL = True
 ACCOUNT_ADAPTER = "apps.authentication.adapter.AccountAdapter"
 
-# Google OAuth (django-allauth socialaccount)
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
@@ -17,18 +19,21 @@ SOCIALACCOUNT_PROVIDERS = {
         "AUTH_PARAMS": {"access_type": "online"},
         "OAUTH_PKCE_ENABLED": True,
         "APP": {
-            "client_id": env.str("GOOGLE_CLIENT_ID", default=""),
-            "secret": env.str("GOOGLE_CLIENT_SECRET", default=""),
+            "client_id": env.str("GOOGLE_CLIENT_ID"),
+            "secret": env.str("GOOGLE_CLIENT_SECRET"),
         },
     }
 }
 
-# auth_kit social auth settings
+GOOGLE_OAUTH_CALLBACK_BASE_URL = env.str("GOOGLE_OAUTH_CALLBACK_BASE_URL")
+
 AUTH_KIT = {
-    "SOCIAL_LOGIN_CALLBACK_BASE_URL": env.str("GOOGLE_OAUTH_CALLBACK_BASE_URL"),
-    "SOCIAL_CONNECT_CALLBACK_BASE_URL": env.str("GOOGLE_OAUTH_CALLBACK_BASE_URL"),
+    "FRONTEND_BASE_URL": FRONTEND_BASE_URL,
     "USER_SERIALIZER": "apps.authentication.api.v1.serializers.UserSerializer",
-    "FRONTEND_BASE_URL": env.str("FRONTEND_BASE_URL"),
-    "PASSWORD_RESET_CONFIRM_PATH": env.str("PASSWORD_RESET_CONFIRM_PATH"),
-    "REGISTER_EMAIL_CONFIRM_PATH": env.str("REGISTER_EMAIL_CONFIRM_PATH"),
+    "SOCIAL_LOGIN_CALLBACK_BASE_URL": GOOGLE_OAUTH_CALLBACK_BASE_URL,
+    "SOCIAL_CONNECT_CALLBACK_BASE_URL": GOOGLE_OAUTH_CALLBACK_BASE_URL,
+    "PASSWORD_RESET_CONFIRM_PATH": reverse_lazy("tracker:password-reset-confirm"),
+    "REGISTER_EMAIL_CONFIRM_PATH": reverse_lazy("tracker:verify-email"),
 }
+
+SIMPLE_JWT = {}

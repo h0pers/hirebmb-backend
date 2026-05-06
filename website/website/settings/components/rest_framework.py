@@ -21,6 +21,10 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "PAGE_SIZE": 100,
+    "DEFAULT_THROTTLE_RATES": {
+        "ai_message": "120/hour",
+        "cv_parse": "5/day",
+    },
 }
 
 # drf-spectacular api documentation settings

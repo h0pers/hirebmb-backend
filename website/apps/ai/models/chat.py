@@ -22,6 +22,14 @@ class Chat(TimestampModel):
         max_length=255,
         blank=True,
     )
+    # Points to the current branch tip; walking parent links gives the active history.
+    active_leaf = models.ForeignKey(
+        "Message",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="active_leaf_chats",
+    )
 
 
 class Message(TimestampModel):
@@ -34,6 +42,13 @@ class Message(TimestampModel):
         on_delete=models.CASCADE,
         related_name="messages",
     )
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="children",
+    )
     role = models.CharField(
         max_length=20,
         choices=Role.choices,
@@ -42,6 +57,11 @@ class Message(TimestampModel):
 
     class Meta(TimestampModel.Meta):
         ordering = ["created_at"]
+
+    @property
+    def branch_point_id(self) -> int:
+        """Returns the user message ID to branch a new reply from."""
+        return self.parent_id if self.role == Message.Role.ASSISTANT else self.pk
 
     def __str__(self):
         return f"{self.role}: {self.content[:60]}"

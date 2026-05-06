@@ -9,6 +9,10 @@ export const useAuthStore = defineStore('auth', () => {
   const _fetched = ref(false)
   const isAuthenticated = computed(() => user.value !== null)
   const isTrialEligible = computed(() => user.value?.is_trial_eligible ?? true)
+  const subscriptionFeatures = computed(() => user.value?.subscription_features ?? {})
+  function hasFeature(feature) {
+    return subscriptionFeatures.value[feature] === true
+  }
   const displayName = computed(
     () =>
       [user.value?.first_name, user.value?.last_name].filter(Boolean).join(' ') ||
@@ -109,6 +113,8 @@ export const useAuthStore = defineStore('auth', () => {
     _fetched,
     isAuthenticated,
     isTrialEligible,
+    subscriptionFeatures,
+    hasFeature,
     displayName,
     socialAccounts,
     fetchUser,

@@ -1,3 +1,4 @@
+from django.urls import reverse
 from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.generics import GenericAPIView, ListAPIView
@@ -9,6 +10,7 @@ from apps.payments.exceptions import StripeAPIException
 from apps.payments.models import Product
 from apps.payments.services import (
     CheckoutData,
+    CreateCustomerPortalDTO,
     StripeCheckoutService,
     StripeCustomerPortalService,
     StripeCustomerService,
@@ -71,6 +73,8 @@ class CheckoutView(StripeAPIView):
                 user=request.user,
                 price=serializer.validated_data["price_id"],
                 stripe_customer=serializer.validated_data["stripe_customer"],
+                cancel_url=request.build_absolute_uri(reverse("tracker:billing")),
+                success_url=request.build_absolute_uri(reverse("tracker:billing")),
             )
         )
         out_serializer = CheckoutOutSerializer({"checkout_url": checkout_session.url})
@@ -82,9 +86,11 @@ class CustomerPortalView(StripeAPIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
-        portal_session = StripeCustomerPortalService.create_customer_portal_session(
-            request.user,
+        dto = CreateCustomerPortalDTO(
+            user=request.user,
+            return_url=request.build_absolute_uri(reverse("tracker:billing")),
         )
+        portal_session = StripeCustomerPortalService.create_customer_portal_session(dto)
         out_serializer = CustomerPortalOutSerializer({"portal_url": portal_session.url})
         return Response(out_serializer.data)
 

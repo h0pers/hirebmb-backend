@@ -1,0 +1,17 @@
+{% extends "cms/base.html" %}
+{% load wagtailcore_tags %}
+
+{% block body %}
+  {% include "cms/includes/header.html" %}
+
+  <main class="pt-16">
+    <div class="mx-auto max-w-3xl px-6 py-20">
+      <h1 class="text-3xl font-bold mb-10 text-center">{{ page.title }}</h1>
+      <div class="prose prose-invert prose-sm max-w-none">
+        {{ page.body|richtext }}
+      </div>
+    </div>
+  </main>
+
+  {% include "cms/includes/footer.html" %}
+{% endblock %}

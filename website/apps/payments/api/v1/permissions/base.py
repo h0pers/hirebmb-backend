@@ -1,6 +1,7 @@
 from enum import StrEnum
 
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.translation import gettext_lazy as _
 from rest_framework.permissions import BasePermission
 
 
@@ -20,10 +21,12 @@ class Feature(StrEnum):
     # Achievements
     UPLOAD_DOCUMENTS = "payments.upload_documents"
     CREATE_ACHIEVEMENT_UNLIMITED = "payments.create_achievement_unlimited"
+    PARSE_CV = "payments.parse_cv"
 
 
 class FeaturePermission(BasePermission):
     features: list[Feature] = []
+    message = _("Upgrade your plan to access this feature.")
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

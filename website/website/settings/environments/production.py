@@ -15,13 +15,15 @@ DEBUG = False
 
 # Must be configured via environment variable
 SECRET_KEY = env.str("DJANGO_SECRET_KEY")
-
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
+
+FRONTEND_BASE_URL = env.str("FRONTEND_BASE_URL")
 
 # Security settings for production
 SESSION_COOKIE_SECURE = True
+SECURE_SSL_REDIRECT = True
 CSRF_COOKIE_SECURE = True
-SECURE_SSL_REDIRECT = env.bool("DJANGO_SECURE_SSL_REDIRECT", default=True)
+CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 # HSTS settings
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 7 * 2  # 2 weeks
@@ -45,10 +47,34 @@ LOGGING["loggers"]["django.request"] = {
     "propagate": False,
 }
 
-DJANGO_VITE["default"]["dev_mode"] = DEBUG
+DJANGO_VITE["default"]["dev_mode"] = False
+
+STORAGES = {
+    "default": {
+        "BACKEND": "apps.core.storage.MediaStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "apps.core.storage.StaticStorage",
+    },
+}
+
+AWS_ACCESS_KEY_ID = env.str("AWS_ACCESS_KEY_ID")
+AWS_SECRET_ACCESS_KEY = env.str("AWS_SECRET_ACCESS_KEY")
+AWS_STORAGE_BUCKET_NAME = env.str("AWS_STORAGE_BUCKET_NAME")
+AWS_S3_ENDPOINT_URL = env.str("AWS_S3_ENDPOINT_URL")
+AWS_S3_CUSTOM_DOMAIN = env.str("AWS_S3_CUSTOM_DOMAIN")
+AWS_S3_OBJECT_PARAMETERS = {"CacheControl": "max-age=86400"}
+
+STATIC_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/static/"
+
+# Analytics
+SENTRY_DSN = env.str("SENTRY_DSN")
+POSTHOG_API_KEY = env.str("POSTHOG_API_KEY")
+GOOGLE_ANALYTICS_ID = env.str("GOOGLE_ANALYTICS_ID")
+
 
 sentry_sdk.init(
-    dsn=env.str("SENTRY_DSN"),  # required - raises at startup if missing
+    dsn=SENTRY_DSN,
     environment="production",
     integrations=[
         DjangoIntegration(
@@ -62,7 +88,7 @@ sentry_sdk.init(
             event_level=None,  # don't auto-create Sentry events from logs
         ),
     ],
-    traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.1),
+    traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
     send_default_pii=True,  # intentional: attaches user id/email to events
     enable_logs=True,
 )

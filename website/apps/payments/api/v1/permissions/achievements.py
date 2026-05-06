@@ -9,6 +9,10 @@ class CanUploadDocuments(FeaturePermission):
     features = [Feature.UPLOAD_DOCUMENTS]
 
 
+class CanParseCV(FeaturePermission):
+    features = [Feature.PARSE_CV]
+
+
 class AchievementQuotaPermission(FeaturePermission):
     features = [Feature.CREATE_ACHIEVEMENT_UNLIMITED]
 

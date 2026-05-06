@@ -1,6 +1,7 @@
 from .chat import (
     ChatDetailSerializer,
     ChatSerializer,
+    EditMessageSerializer,
     MessageSerializer,
     SendMessageSerializer,
 )
@@ -8,6 +9,7 @@ from .chat import (
 __all__ = [
     "ChatDetailSerializer",
     "ChatSerializer",
+    "EditMessageSerializer",
     "MessageSerializer",
     "SendMessageSerializer",
 ]

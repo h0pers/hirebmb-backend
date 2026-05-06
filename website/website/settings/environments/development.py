@@ -59,4 +59,4 @@ LOGGING["loggers"]["django.request"] = {
 SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"] = timedelta(days=365)
 SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"] = timedelta(days=365)
 
-DJANGO_VITE["default"]["dev_mode"] = DEBUG
+DJANGO_VITE["default"]["dev_mode"] = True

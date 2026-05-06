@@ -22,8 +22,24 @@ INSTALLED_APPS = [
     "apps.tracker",
     "apps.payments",
     "apps.ai",
+    "apps.cms",
+    # Wagtail
+    "wagtail.contrib.forms",
+    "wagtail.contrib.redirects",
+    "wagtail.embeds",
+    "wagtail.sites",
+    "wagtail.users",
+    "wagtail.snippets",
+    "wagtail.documents",
+    "wagtail.images",
+    "wagtail.search",
+    "wagtail.admin",
+    "wagtail",
+    "modelcluster",
+    "taggit",
     # Third party apps
     "cachalot",
+    "storages",
     "adrf",
     "rest_framework",
     "django_filters",
@@ -35,7 +51,6 @@ INSTALLED_APPS = [
     "auth_kit.social",
     "drf_spectacular",
     "ordered_model",
-    "taggit",
     "django_vite",
 ]
 
@@ -49,6 +64,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # django-allauth middleware
     "allauth.account.middleware.AccountMiddleware",
+    # Wagtail
+    "wagtail.contrib.redirects.middleware.RedirectMiddleware",
 ]
 
 ROOT_URLCONF = "website.urls"
@@ -115,15 +132,12 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
 STATIC_URL = "static/"
-
 STATIC_ROOT = env.str("DJANGO_STATIC_ROOT", default=None)
 
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
-
 # Media files
 MEDIA_ROOT = env.str("DJANGO_MEDIA_ROOT", default="")
-
 MEDIA_URL = env.str("DJANGO_MEDIA_URL", default="media/")
 
 
@@ -132,17 +146,16 @@ MEDIA_URL = env.str("DJANGO_MEDIA_URL", default="media/")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-
-# Default user model
-AUTH_USER_MODEL = "authentication.CustomUser"
-
 SITE_ID = 1
 
+FRONTEND_BASE_URL = env.str("FRONTEND_BASE_URL", default="http://localhost")
 
-# django-allauth settings
-ACCOUNT_LOGIN_METHODS = {"email"}
-ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
-
-
-# Enable case insensitive tags (django-taggit)
+# django-taggit
 TAGGIT_CASE_INSENSITIVE = True
+
+# Wagtail
+WAGTAIL_SITE_NAME = "hirebmb"
+WAGTAILADMIN_BASE_URL = FRONTEND_BASE_URL
+WAGTAIL_USER_CREATION_FORM = "apps.authentication.wagtail_forms.WagtailUserCreationForm"
+WAGTAIL_USER_EDIT_FORM = "apps.authentication.wagtail_forms.WagtailUserEditForm"
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 10_000

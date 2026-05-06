@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import ScrollBar from './ScrollBar.vue'
 
 const props = defineProps({
+  orientation: { type: String, required: false, default: 'vertical' },
   type: { type: String, required: false },
   dir: { type: String, required: false },
   scrollHideDelay: { type: Number, required: false },
@@ -17,18 +18,22 @@ const props = defineProps({
   },
 })
 
-const delegatedProps = reactiveOmit(props, 'class')
+const delegatedProps = reactiveOmit(props, 'class', 'orientation')
 </script>
 
 <template>
   <ScrollAreaRoot data-slot="scroll-area" v-bind="delegatedProps" :class="cn('relative', props.class)">
     <ScrollAreaViewport
       data-slot="scroll-area-viewport"
-      class="focus-visible:ring-ring/50 size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline-1"
+      :class="cn(
+        'focus-visible:ring-ring/50 size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline-1',
+        orientation === 'vertical' && 'overflow-x-hidden',
+      )"
     >
       <slot />
     </ScrollAreaViewport>
-    <ScrollBar />
+    <ScrollBar orientation="vertical" />
+    <ScrollBar v-if="orientation === 'both'" orientation="horizontal" />
     <ScrollAreaCorner />
   </ScrollAreaRoot>
 </template>

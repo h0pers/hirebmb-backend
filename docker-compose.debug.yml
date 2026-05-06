@@ -13,7 +13,9 @@ services:
       - redis-data:/data
 
   backend:
-    build: .
+    build:
+      context: .
+      target: development
     image: backend
     env_file: .env
     environment:
@@ -25,6 +27,8 @@ services:
       - "./website:/usr/src/website"  # mount the source code for watching changes
     depends_on:
       - postgres
+      - redis
+      - celery
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.development.rule=Host(`127.0.0.1`) || Host(`localhost`)"
@@ -34,12 +38,12 @@ services:
     image: backend
     restart: unless-stopped
     env_file: .env
+    environment:
+      - "DJANGO_ENV=development"
     command: ["/celery.sh", "--worker"]
-    volumes:
-      - "media-data:/var/www/media"
     depends_on:
+      - postgres
       - redis
-      - backend
 
   reverse-proxy:
     image: traefik:v3.6

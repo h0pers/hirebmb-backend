@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   IconFileDescription,
   IconPlus,
@@ -17,6 +18,8 @@ import {
   IconBolt,
   IconAlertTriangle,
   IconChevronLeft,
+  IconLock,
+  IconArrowRight,
 } from '@tabler/icons-vue'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
@@ -24,14 +27,19 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useReportsStore } from '@/app/stores/reports'
+import { useAuthStore } from '@/app/stores/auth'
+import { Feature } from '@/app/lib/features'
 
 const store = useReportsStore()
+const auth = useAuthStore()
+const router = useRouter()
+
+const canGenerateReport = computed(() => auth.hasFeature(Feature.GENERATE_REPORT))
 
 // ─── Create sheet ─────────────────────────────────────────────────────────────
 
@@ -219,7 +227,41 @@ onUnmounted(() => store.stopAll())
     <SidebarInset class="flex flex-col h-svh overflow-hidden">
       <SiteHeader title="Reports" />
 
-      <div class="flex flex-1 min-h-0">
+      <!-- Paywall -->
+      <div
+        v-if="!canGenerateReport"
+        class="flex flex-1 items-center justify-center p-6"
+      >
+        <div class="flex flex-col items-center text-center max-w-sm gap-6">
+          <div class="size-16 rounded-2xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center">
+            <IconLock class="size-7 text-amber-400" />
+          </div>
+          <div class="space-y-2">
+            <p class="text-[11px] font-medium uppercase tracking-widest text-amber-400">Pro Feature</p>
+            <h2 class="text-xl font-semibold tracking-tight">Performance Reports</h2>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              Generate AI-powered achievement snapshots for any time period - ready for performance reviews and job
+              interviews.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 w-full">
+            <div
+              v-for="item in ['AI summaries', 'PDF export', 'Career event grouping', 'Custom time periods']"
+              :key="item"
+              class="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-muted/40 border border-border/60 text-xs text-muted-foreground text-left"
+            >
+              <IconCheck class="size-3.5 shrink-0 text-emerald-400" />
+              {{ item }}
+            </div>
+          </div>
+          <Button class="w-full" @click="router.push('/billing')">
+            Upgrade to Pro
+            <IconArrowRight class="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      <div v-else class="flex flex-1 min-h-0">
         <!-- ── Left panel: list ── -->
         <!-- Mobile: hidden when a report is selected (detail takes full screen) -->
         <!-- Desktop: fixed width when detail is open, full width otherwise -->
@@ -415,62 +457,64 @@ onUnmounted(() => store.stopAll())
               <!-- Ready -->
               <template v-else-if="selected.snapshot">
                 <!-- Summary stats -->
-                <div class="grid grid-cols-2 gap-4">
-                  <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                    <div class="absolute -left-4 -top-4 size-20 rounded-full bg-blue-500/10 blur-xl" />
-                    <CardHeader class="flex flex-row items-start justify-between pb-2">
-                      <CardTitle class="text-sm font-medium text-muted-foreground">Total</CardTitle>
-                      <IconTrophy class="size-4 text-blue-400 shrink-0" />
-                    </CardHeader>
-                    <CardContent>
-                      <div class="text-3xl font-bold tracking-tight">{{ selected.snapshot.summary.total }}</div>
-                      <p class="mt-1 text-xs text-muted-foreground">Achievements</p>
-                    </CardContent>
-                  </Card>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div
+                    class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-blue-500 bg-card px-4 py-3.5"
+                  >
+                    <div class="flex items-start justify-between">
+                      <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Total</p>
+                      <IconTrophy class="size-3.5 shrink-0 text-blue-400/60" />
+                    </div>
+                    <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                      {{ selected.snapshot.summary.total }}
+                    </div>
+                    <p class="mt-0.5 text-xs text-muted-foreground">Achievements</p>
+                  </div>
 
-                  <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                    <div class="absolute -left-4 -top-4 size-20 rounded-full bg-emerald-500/10 blur-xl" />
-                    <CardHeader class="flex flex-row items-start justify-between pb-2">
-                      <CardTitle class="text-sm font-medium text-muted-foreground">Completed</CardTitle>
-                      <IconCheck class="size-4 text-emerald-400 shrink-0" />
-                    </CardHeader>
-                    <CardContent>
-                      <div class="text-3xl font-bold tracking-tight">{{ selected.snapshot.summary.completed }}</div>
-                      <p class="mt-1 text-xs text-muted-foreground">
-                        {{ fmtRate(selected.snapshot.summary.completion_rate) }} rate
-                      </p>
-                    </CardContent>
-                  </Card>
+                  <div
+                    class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-emerald-500 bg-card px-4 py-3.5"
+                  >
+                    <div class="flex items-start justify-between">
+                      <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Completed</p>
+                      <IconCheck class="size-3.5 shrink-0 text-emerald-400/60" />
+                    </div>
+                    <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                      {{ selected.snapshot.summary.completed }}
+                    </div>
+                    <p class="mt-0.5 text-xs text-muted-foreground">
+                      {{ fmtRate(selected.snapshot.summary.completion_rate) }} rate
+                    </p>
+                  </div>
 
-                  <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                    <div class="absolute -left-4 -top-4 size-20 rounded-full bg-purple-500/10 blur-xl" />
-                    <CardHeader class="flex flex-row items-start justify-between pb-2">
-                      <CardTitle class="text-sm font-medium text-muted-foreground">In Progress</CardTitle>
-                      <IconBolt class="size-4 text-purple-400 shrink-0" />
-                    </CardHeader>
-                    <CardContent>
-                      <div class="text-3xl font-bold tracking-tight">{{ selected.snapshot.summary.in_progress }}</div>
-                      <p class="mt-1 text-xs text-muted-foreground">Active</p>
-                    </CardContent>
-                  </Card>
+                  <div
+                    class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-violet-500 bg-card px-4 py-3.5"
+                  >
+                    <div class="flex items-start justify-between">
+                      <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">In Progress</p>
+                      <IconBolt class="size-3.5 shrink-0 text-violet-400/60" />
+                    </div>
+                    <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                      {{ selected.snapshot.summary.in_progress }}
+                    </div>
+                    <p class="mt-0.5 text-xs text-muted-foreground">Active</p>
+                  </div>
 
-                  <Card class="relative overflow-hidden border-border bg-card hover:border-white/20 transition-colors">
-                    <div class="absolute -left-4 -top-4 size-20 rounded-full bg-sky-500/10 blur-xl" />
-                    <CardHeader class="flex flex-row items-start justify-between pb-2">
-                      <CardTitle class="text-sm font-medium text-muted-foreground">Avg Time</CardTitle>
-                      <IconClock class="size-4 text-sky-400 shrink-0" />
-                    </CardHeader>
-                    <CardContent>
-                      <div class="text-3xl font-bold tracking-tight">
-                        {{
-                          selected.snapshot.summary.avg_completion_time_days != null
-                            ? selected.snapshot.summary.avg_completion_time_days.toFixed(1) + 'd'
-                            : '-'
-                        }}
-                      </div>
-                      <p class="mt-1 text-xs text-muted-foreground">To complete</p>
-                    </CardContent>
-                  </Card>
+                  <div
+                    class="overflow-hidden rounded-xl border border-border border-l-[3px] border-l-sky-500 bg-card px-4 py-3.5"
+                  >
+                    <div class="flex items-start justify-between">
+                      <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Avg Time</p>
+                      <IconClock class="size-3.5 shrink-0 text-sky-400/60" />
+                    </div>
+                    <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                      <template v-if="selected.snapshot.summary.avg_completion_time_days != null">
+                        {{ selected.snapshot.summary.avg_completion_time_days.toFixed(1)
+                        }}<span class="text-base font-normal text-muted-foreground"> days</span>
+                      </template>
+                      <template v-else>-</template>
+                    </div>
+                    <p class="mt-0.5 text-xs text-muted-foreground">To complete</p>
+                  </div>
                 </div>
 
                 <!-- Top tags -->
@@ -506,7 +550,7 @@ onUnmounted(() => store.stopAll())
                       <!-- Event header -->
                       <div class="px-4 py-3 flex items-center justify-between gap-2">
                         <div class="min-w-0">
-                          <p class="text-sm font-semibold truncate">{{ event.title }}</p>
+                          <p class="text-sm font-semibold line-clamp-2">{{ event.title }}</p>
                           <p class="text-xs text-muted-foreground">{{ event.organization }}</p>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
@@ -539,10 +583,10 @@ onUnmounted(() => store.stopAll())
                               <IconTrophy class="size-3.5 mt-0.5 shrink-0 text-muted-foreground/40" />
                               <div class="min-w-0 flex-1">
                                 <p class="text-sm leading-snug">{{ ach.name }}</p>
-                                <p v-if="ach.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                                <p v-if="ach.description" class="text-xs text-muted-foreground mt-1">
                                   {{ ach.description }}
                                 </p>
-                                <div class="flex flex-wrap gap-1 mt-1">
+                                <div class="flex flex-wrap gap-1 mt-2">
                                   <span
                                     v-for="tag in ach.tags"
                                     :key="tag"
@@ -601,7 +645,7 @@ onUnmounted(() => store.stopAll())
                           <IconTrophy class="size-3.5 mt-0.5 shrink-0 text-muted-foreground/40" />
                           <div class="min-w-0 flex-1">
                             <p class="text-sm leading-snug">{{ ach.name }}</p>
-                            <p v-if="ach.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                            <p v-if="ach.description" class="text-xs text-muted-foreground mt-1">
                               {{ ach.description }}
                             </p>
                           </div>
@@ -632,7 +676,7 @@ onUnmounted(() => store.stopAll())
       </div>
 
       <!-- ── Create sheet ── -->
-      <Sheet v-model:open="createOpen">
+      <Sheet v-if="canGenerateReport" v-model:open="createOpen">
         <SheetContent side="right" class="w-full sm:max-w-md flex flex-col gap-0 p-0">
           <SheetHeader class="px-6 pt-6 pb-4 border-b border-border shrink-0">
             <SheetTitle>New Report</SheetTitle>
@@ -640,68 +684,70 @@ onUnmounted(() => store.stopAll())
           </SheetHeader>
 
           <form class="flex flex-col flex-1 overflow-hidden" @submit.prevent="submitCreate">
-            <div class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-              <!-- Title -->
-              <div class="space-y-1.5">
-                <Label for="report-title">Title</Label>
-                <Input
-                  id="report-title"
-                  v-model="form.title"
-                  placeholder="e.g. Q1 2025 Performance Review"
-                  required
-                  @input="presetTitle = null"
-                />
-              </div>
+            <ScrollArea class="flex-1 min-h-0">
+              <div class="px-6 py-5 space-y-5">
+                <!-- Title -->
+                <div class="space-y-1.5">
+                  <Label for="report-title">Title</Label>
+                  <Input
+                    id="report-title"
+                    v-model="form.title"
+                    placeholder="e.g. Q1 2025 Performance Review"
+                    required
+                    @input="presetTitle = null"
+                  />
+                </div>
 
-              <!-- Date range -->
-              <div class="space-y-1.5">
-                <Label>Period</Label>
-                <div class="grid grid-cols-2 gap-2">
-                  <div class="space-y-1">
-                    <span class="text-xs text-muted-foreground">Start</span>
-                    <Input v-model="form.period_start" type="date" required @change="activePreset = null" />
+                <!-- Date range -->
+                <div class="space-y-1.5">
+                  <Label>Period</Label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="space-y-1">
+                      <span class="text-xs text-muted-foreground">Start</span>
+                      <Input v-model="form.period_start" type="date" required @change="activePreset = null" />
+                    </div>
+                    <div class="space-y-1">
+                      <span class="text-xs text-muted-foreground">End</span>
+                      <Input v-model="form.period_end" type="date" required @change="activePreset = null" />
+                    </div>
                   </div>
-                  <div class="space-y-1">
-                    <span class="text-xs text-muted-foreground">End</span>
-                    <Input v-model="form.period_end" type="date" required @change="activePreset = null" />
+                </div>
+
+                <p v-if="formError" class="text-sm text-destructive">{{ formError }}</p>
+
+                <!-- Divider -->
+                <div class="flex items-center gap-3">
+                  <div class="flex-1 h-px bg-border" />
+                  <span class="text-xs text-muted-foreground">or pick a range</span>
+                  <div class="flex-1 h-px bg-border" />
+                </div>
+
+                <!-- Grouped presets -->
+                <div class="space-y-4">
+                  <div v-for="group in presetGroups" :key="group.group" class="space-y-1.5">
+                    <p class="text-[11px] font-medium text-muted-foreground uppercase tracking-widest">
+                      {{ group.group }}
+                    </p>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <button
+                        v-for="preset in group.items"
+                        :key="preset.label"
+                        type="button"
+                        class="text-left px-3 py-2 rounded-lg border text-sm transition-colors"
+                        :class="
+                          activePreset === preset.label
+                            ? 'bg-primary text-primary-foreground border-primary'
+                            : 'border-border bg-card hover:bg-muted text-foreground'
+                        "
+                        @click="applyPreset(preset)"
+                      >
+                        <span class="font-medium text-sm">{{ preset.label }}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
-
-              <p v-if="formError" class="text-sm text-destructive">{{ formError }}</p>
-
-              <!-- Divider -->
-              <div class="flex items-center gap-3">
-                <div class="flex-1 h-px bg-border" />
-                <span class="text-xs text-muted-foreground">or pick a range</span>
-                <div class="flex-1 h-px bg-border" />
-              </div>
-
-              <!-- Grouped presets -->
-              <div class="space-y-4">
-                <div v-for="group in presetGroups" :key="group.group" class="space-y-1.5">
-                  <p class="text-[11px] font-medium text-muted-foreground uppercase tracking-widest">
-                    {{ group.group }}
-                  </p>
-                  <div class="grid grid-cols-2 gap-1.5">
-                    <button
-                      v-for="preset in group.items"
-                      :key="preset.label"
-                      type="button"
-                      class="text-left px-3 py-2 rounded-lg border text-sm transition-colors"
-                      :class="
-                        activePreset === preset.label
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'border-border bg-card hover:bg-muted text-foreground'
-                      "
-                      @click="applyPreset(preset)"
-                    >
-                      <span class="font-medium text-sm">{{ preset.label }}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            </ScrollArea>
 
             <!-- Footer -->
             <div class="shrink-0 px-6 py-4 border-t border-border flex gap-2">

@@ -1,6 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@plugin "@tailwindcss/typography";
 
 @source "../../../../website/apps/**/templates/**/*.html";
 @source "../../../../website/templates/**/*.html";
@@ -172,11 +173,19 @@
   }
 }
 
-/* ── SortableJS drag-and-drop ─────────────────────────────────────────────── */
+/* Adds pointer cursor to buttons */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
-/* Ghost: full-height placeholder left in the list so surrounding cards
-   don't snap together. Styled as a dashed drop-slot outline. */
-/* Ghost: the empty slot left behind showing where the card will land */
+/* Defaults hover styles on all devices */
+@custom-variant hover (&:hover);
+
+/* SortableJS drag-and-drop */
+
 .dnd-ghost {
   opacity: 1 !important;
   overflow: hidden !important;

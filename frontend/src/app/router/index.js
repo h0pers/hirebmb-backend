@@ -28,7 +28,7 @@ const routes = [
     meta: { requiresAuth: true },
   },
   {
-    path: '/promote',
+    path: '/promote/:chatId?',
     component: () => import('@/app/views/AiView.vue'),
     meta: { requiresAuth: true },
   },

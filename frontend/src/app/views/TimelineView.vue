@@ -42,7 +42,7 @@ function eventYear(event) {
 const achievementsByEvent = computed(() => {
   const map = {}
   for (const a of achievements.items) {
-    const evId = a.career_event_detail?.id ?? null
+    const evId = a.career_event ?? null
     if (!map[evId]) map[evId] = []
     map[evId].push(a)
   }
