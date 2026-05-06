@@ -62,4 +62,10 @@ jobs:
           docker run --rm \
             -v $(pwd)/.env:/usr/src/.env \
             -v $(pwd)/website/:/usr/src/website \
-            backend:master ./pytest.sh
+            backend:master ./pytest.sh --ci
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: website/coverage.xml
