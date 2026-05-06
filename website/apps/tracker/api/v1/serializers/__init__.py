@@ -1,8 +1,13 @@
 from .achievement import (
+    AchievementBatchResultSerializer,
+    AchievementBatchSerializer,
+    AchievementBatchUpdateItemSerializer,
     AchievementDocumentSerializer,
     AchievementLinkSerializer,
+    AchievementReorderSerializer,
     AchievementSerializer,
-    AdminAchievementSerializer,
+    AchievementStatsSerializer,
+    AchievementTagSerializer,
     UpdateAchievementDocumentSerializer,
 )
 from .analytics import (
@@ -17,15 +22,34 @@ from .analytics import (
     TimelineAnalyticsSerializer,
     TimelineItemSerializer,
 )
-from .career_event import AdminCareerEventSerializer, CareerEventSerializer
+from .career_event import CareerEventSerializer
+from .cv import CVImportResultSerializer, CVParseResultSerializer, CVUploadSerializer
+from .report import (
+    ReportAchievementSerializer,
+    ReportCareerEventSerializer,
+    ReportCreateSerializer,
+    ReportListSerializer,
+    ReportSerializer,
+    ReportSnapshotSerializer,
+    ReportSummarySerializer,
+    ReportUpdateSerializer,
+)
 
 __all__ = [
+    # CV
+    "CVUploadSerializer",
+    "CVParseResultSerializer",
+    "CVImportResultSerializer",
     # CareerEvent
     "CareerEventSerializer",
-    "AdminCareerEventSerializer",
     # Achievement
     "AchievementSerializer",
-    "AdminAchievementSerializer",
+    "AchievementStatsSerializer",
+    "AchievementTagSerializer",
+    "AchievementReorderSerializer",
+    "AchievementBatchSerializer",
+    "AchievementBatchUpdateItemSerializer",
+    "AchievementBatchResultSerializer",
     "AchievementLinkSerializer",
     "AchievementDocumentSerializer",
     "UpdateAchievementDocumentSerializer",
@@ -40,4 +64,13 @@ __all__ = [
     "PortfolioOverviewAnalyticsSerializer",
     "PeriodSummarySerializer",
     "PeriodComparisonSerializer",
+    # Report
+    "ReportListSerializer",
+    "ReportSerializer",
+    "ReportCreateSerializer",
+    "ReportUpdateSerializer",
+    "ReportSnapshotSerializer",
+    "ReportSummarySerializer",
+    "ReportAchievementSerializer",
+    "ReportCareerEventSerializer",
 ]

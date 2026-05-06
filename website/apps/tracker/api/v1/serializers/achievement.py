@@ -1,6 +1,6 @@
-from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from taggit.models import Tag
 from taggit.serializers import TaggitSerializer, TagListSerializerField
 
 from apps.tracker.models import (
@@ -9,10 +9,6 @@ from apps.tracker.models import (
     AchievementLink,
     CareerEvent,
 )
-
-from .career_event import CareerEventInlineSerializer
-
-User = get_user_model()
 
 
 class AchievementSerializer(TaggitSerializer, serializers.ModelSerializer):
@@ -23,11 +19,7 @@ class AchievementSerializer(TaggitSerializer, serializers.ModelSerializer):
     career_event = serializers.PrimaryKeyRelatedField(
         required=False,
         allow_null=True,
-        write_only=True,
         queryset=CareerEvent.objects.all(),
-    )
-    career_event_detail = CareerEventInlineSerializer(
-        source="career_event", read_only=True
     )
 
     def validate(self, attrs):
@@ -78,7 +70,6 @@ class AchievementSerializer(TaggitSerializer, serializers.ModelSerializer):
             "user",
             "name",
             "description",
-            "description_html",
             "status",
             "status_label",
             "type",
@@ -87,18 +78,70 @@ class AchievementSerializer(TaggitSerializer, serializers.ModelSerializer):
             "tags",
             "completion_date",
             "career_event",
-            "career_event_detail",
+            "order",
             "created_at",
             "updated_at",
         ]
+        read_only_fields = ["order"]
 
 
-class AdminAchievementSerializer(AchievementSerializer):
-    user = serializers.PrimaryKeyRelatedField(
-        required=False,
-        default=serializers.CurrentUserDefault(),
-        queryset=User.objects.all(),
+class AchievementStatsSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    completed = serializers.IntegerField()
+    in_progress = serializers.IntegerField()
+    draft = serializers.IntegerField()
+
+
+class AchievementTagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Tag
+        fields = ["slug", "name"]
+
+
+class AchievementReorderSerializer(serializers.Serializer):
+    ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Achievement.objects.all(),
+        allow_empty=False,
     )
+
+
+class AchievementBatchUpdateItemSerializer(AchievementSerializer):
+    id = serializers.IntegerField()
+
+    class Meta(AchievementSerializer.Meta):
+        fields = [
+            "id",
+            "name",
+            "description",
+            "status",
+            "type",
+            "other_type_name",
+            "tags",
+            "completion_date",
+            "career_event",
+        ]
+        read_only_fields = []
+
+
+class AchievementBatchSerializer(serializers.Serializer):
+    update = AchievementBatchUpdateItemSerializer(
+        many=True, required=False, default=list
+    )
+    delete = serializers.ListField(
+        child=serializers.IntegerField(),
+        required=False,
+        default=list,
+    )
+
+    def __init__(self, *args, **kwargs):
+        kwargs["partial"] = True
+        super().__init__(*args, **kwargs)
+
+
+class AchievementBatchResultSerializer(serializers.Serializer):
+    updated = AchievementSerializer(many=True)
+    deleted = serializers.IntegerField()
 
 
 class AchievementLinkSerializer(serializers.ModelSerializer):

@@ -9,6 +9,7 @@ app_name = "v1"
 router = DefaultRouter()
 router.register("achievements", views.AchievementViewSet, basename="achievements")
 router.register("career-events", views.CareerEventViewSet, basename="career-events")
+router.register("reports", views.ReportViewSet, basename="reports")
 
 achievements_router = NestedDefaultRouter(router, "achievements", lookup="achievement")
 achievements_router.register(
@@ -19,6 +20,13 @@ achievements_router.register(
 )
 
 urlpatterns = [
+    path("cv/parse/", views.CVParseView.as_view(), name="cv-parse"),
+    path("cv/import/", views.CVImportView.as_view(), name="cv-import"),
+    path(
+        "reports/<uuid:pk>/stream/",
+        views.ReportStreamView.as_view(),
+        name="report-stream",
+    ),
     path(
         "analytics/",
         include(

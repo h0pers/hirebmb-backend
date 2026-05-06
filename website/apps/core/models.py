@@ -1,8 +1,6 @@
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVector
 from django.db import models
-from django.utils.html import strip_tags
-from django_ckeditor_5.fields import CKEditor5Field
 
 
 class TimestampModel(models.Model):
@@ -16,8 +14,7 @@ class TimestampModel(models.Model):
 
 class DescriptiveModel(models.Model):
     name = models.CharField(max_length=255)
-    description = models.TextField(editable=False)
-    description_html = CKEditor5Field(config_name="extends")
+    description = models.TextField(blank=True)
 
     class Meta:
         abstract = True
@@ -35,7 +32,3 @@ class DescriptiveModel(models.Model):
 
     def __str__(self):
         return self.name
-
-    def save(self, *args, **kwargs):
-        self.description = strip_tags(self.description_html)
-        super().save(*args, **kwargs)

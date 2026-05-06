@@ -6,7 +6,7 @@ from website.settings import env
 
 # Django Rest Framework configuration
 REST_FRAMEWORK = {
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_PAGINATION_CLASS": "apps.core.api.v1.pagination.StandardPagination",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "auth_kit.authentication.JWTCookieAuthentication",
@@ -21,6 +21,10 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "PAGE_SIZE": 100,
+    "DEFAULT_THROTTLE_RATES": {
+        "ai_message": "120/hour",
+        "cv_parse": "5/day",
+    },
 }
 
 # drf-spectacular api documentation settings

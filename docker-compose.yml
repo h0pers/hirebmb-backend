@@ -17,7 +17,9 @@ services:
     image: backend
     env_file: .env
     environment:
-      - "DJANGO_ENV=development"
+      - "DJANGO_ENV=production"
+      - "DJANGO_ALLOWED_HOSTS=${MY_DOMAIN}"
+      - "DJANGO_CSRF_TRUSTED_ORIGINS=https://${MY_DOMAIN}"
     restart: unless-stopped
     volumes:
       - "staticfiles-data:/var/www/static"
@@ -26,34 +28,23 @@ services:
       - postgres
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.development.rule=Host(`127.0.0.1`) || Host(`localhost`)"
-      - "traefik.http.routers.development.entrypoints=web"
-      - "traefik.http.routers.development.priority=1"
+      - "traefik.http.routers.production.rule=Host(`${MY_DOMAIN}`)"
+      - "traefik.http.routers.production.entrypoints=websecure"
+      - "traefik.http.routers.production.tls.certresolver=le-resolver"
+      - "traefik.http.routers.production.priority=1"
 
-  nginx:
-    image: nginx:1.28-alpine
+  celery:
+    image: backend
     env_file: .env
+    environment:
+      - "DJANGO_ENV=production"
+      - "DJANGO_ALLOWED_HOSTS=${MY_DOMAIN}"
+      - "DJANGO_CSRF_TRUSTED_ORIGINS=https://${MY_DOMAIN}"
     restart: unless-stopped
-    volumes:
-      - type: volume
-        source: media-data
-        target: /usr/share/nginx/html/media
-        read_only: true
-        volume:
-          nocopy: true
-      - type: volume
-        source: staticfiles-data
-        target: /usr/share/nginx/html/static
-        read_only: true
-        volume:
-          nocopy: true
+    command: [ "/celery.sh", "--worker" ]
     depends_on:
-      - backend
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.staticfiles.rule=PathPrefix(`/static/`) || PathPrefix(`/media/`)"
-      - "traefik.http.routers.staticfiles.entrypoints=web"
-      - "traefik.http.routers.staticfiles.priority=2"
+      - postgres
+      - redis
 
   reverse-proxy:
     image: traefik:v3.6

@@ -7,3 +7,29 @@
 __pycache__/
 local_settings.py
 media
+
+### Secrets ###
+.env
+!frontend/.env
+
+### Python local state ###
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+### Node / Vite local state ###
+frontend/node_modules/
+frontend/dist/
+website/static/dist/
+
+### VCS / editor state ###
+.git/
+.github/
+.idea/
+.claude/
+
+# SSL
+letsencrypt/
+
+# AI Agents
+CLAUDE.md

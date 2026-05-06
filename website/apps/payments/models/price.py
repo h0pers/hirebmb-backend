@@ -1,4 +1,5 @@
 from django.contrib.auth.models import Group
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -49,6 +50,15 @@ class Price(TimestampModel):
     recurring_interval_count = models.PositiveIntegerField(
         default=1,
         help_text=_("Number of intervals between billings"),
+    )
+
+    trial_period_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text=_(
+            "Free trial days granted on first checkout. Leave blank for no trial."
+        ),
     )
 
     is_active = models.BooleanField(default=True)

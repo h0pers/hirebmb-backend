@@ -7,10 +7,10 @@ on:
     tags:
       - '*'
     paths-ignore:
-      - '*.md'
+      - '**/*.md'
   pull_request:
     paths-ignore:
-      - '*.md'
+      - '**/*.md'
 
 jobs:
   build:
@@ -23,19 +23,49 @@ jobs:
 
       - name: Set up Docker Buildx
         id: buildx
-        uses: docker/setup-buildx-action@v2
+        uses: docker/setup-buildx-action@v4
 
       - name: Create .env file
         run: |
-          cat > .env <<EOF
-          STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}
-          STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET }}
-          EOF
+          {
+            echo "DJANGO_ENV=test"
+            echo "DATABASE_URL=postgres://test:test@localhost:5432/test"
+            echo "CACHE_URL=redis://localhost:6379/0"
+            echo "CELERY_BROKER_URL=redis://localhost:6379/0"
+            echo "STRIPE_SECRET_KEY=sk_test_fake"
+            echo "STRIPE_WEBHOOK_SECRET=whsec_fake"
+            echo "GOOGLE_CLIENT_ID=fake-google-client-id"
+            echo "GOOGLE_CLIENT_SECRET=fake-google-client-secret"
+            echo "ANTHROPIC_API_KEY=fake-anthropic-api-key"
+          } > .env
+
+      - name: Create frontend .env file
+        run: |
+          {
+            echo "VITE_STRIPE_PUBLISHABLE_KEY=pk_test_fake"
+            echo "VITE_GOOGLE_CLIENT_ID=fake-google-client-id"
+            echo "VITE_POSTHOG_API_KEY="
+            echo "VITE_BASE_URL=/static/dist/"
+          } > frontend/.env
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: backend:master
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Test
         run: |
-          docker build -t backend:master .
           docker run --rm \
             -v $(pwd)/.env:/usr/src/.env \
             -v $(pwd)/website/:/usr/src/website \
-            backend:master ./pytest.sh
+            backend:master ./pytest.sh --ci
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: website/coverage.xml

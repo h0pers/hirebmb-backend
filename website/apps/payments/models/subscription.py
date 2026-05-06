@@ -101,3 +101,35 @@ class SubscriptionItem(TimestampModel):
 
     def __str__(self) -> str:
         return f"{self.subscription_id} x {self.quantity}"
+
+
+class SubscriptionFeature(models.Model):
+    """
+    Sentinel model - no table.
+    Exists only to register subscription-gated permissions.
+    """
+
+    class Meta:
+        managed = False
+        default_permissions = []
+        permissions = [
+            # Analytics - granular
+            ("view_analytics_overview", "Can view analytics overview"),
+            ("view_analytics_timeline", "Can view analytics timeline"),
+            ("view_analytics_skills", "Can view analytics skills"),
+            ("view_analytics_portfolio", "Can view portfolio readiness"),
+            ("view_analytics_comparison", "Can view period comparison"),
+            # Analytics - full access (grants all analytics)
+            ("view_analytics_full", "Can view all analytics"),
+            # Reports
+            ("generate_report", "Can generate reports"),
+            # AI
+            ("use_ai_full", "Can use all AI features"),
+            # Achievements
+            ("upload_documents", "Can upload achievement documents"),
+            ("create_achievement_unlimited", "Can create unlimited achievements"),
+            ("parse_cv", "Can parse CV"),
+        ]
+
+    def __str__(self) -> str:
+        return _("Subscription Feature")

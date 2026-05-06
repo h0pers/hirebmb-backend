@@ -37,6 +37,7 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Enable django-silk only in Debug mode
 INSTALLED_APPS = [
+    "daphne",
     *INSTALLED_APPS,
     "silk",
 ]
@@ -57,3 +58,5 @@ LOGGING["loggers"]["django.request"] = {
 
 SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"] = timedelta(days=365)
 SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"] = timedelta(days=365)
+
+DJANGO_VITE["default"]["dev_mode"] = True

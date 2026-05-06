@@ -15,8 +15,13 @@ class AchievementFactory(DjangoModelFactory):
     type = fuzzy.FuzzyChoice(Achievement.Type.values)
     user = factory.SubFactory(UserFactory)
     description = factory.Faker("text")
-    description_html = factory.Faker("text")
-    completion_date = factory.Faker("date")
+    completion_date = factory.Maybe(
+        factory.LazyAttribute(lambda o: o.status == Achievement.Status.COMPLETED),
+        yes_declaration=factory.Faker(
+            "date_between", start_date="-180d", end_date="today"
+        ),
+        no_declaration=None,
+    )
 
 
 class AchievementLinkFactory(DjangoModelFactory):

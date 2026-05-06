@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+import posthog
 import stripe
 from django.contrib.auth.models import Group
 from django.db import transaction
@@ -9,10 +10,12 @@ from stripe import Subscription as StripeSubscription
 
 from apps.payments.exceptions import SubscriptionError
 from apps.payments.models import Price, StripeCustomer, Subscription, SubscriptionItem
+from apps.payments.services.stripe.customer_service import StripeCustomerService
 
 
 class StripeSubscriptionService:
     @classmethod
+    @transaction.atomic
     def subscribe(cls, stripe_subscription: StripeSubscription) -> Subscription:
         try:
             subscription = Subscription.objects.get(
@@ -21,6 +24,15 @@ class StripeSubscriptionService:
         except Subscription.DoesNotExist:
             subscription = Subscription(stripe_subscription_id=stripe_subscription.id)
         cls.sync_subscription(subscription, stripe_subscription)
+        if stripe_subscription.status == "trialing":
+            StripeCustomerService.mark_trial_used(subscription.customer.user)
+        posthog.capture(
+            "subscription_started",
+            distinct_id=str(subscription.customer.user.pk),
+            properties={
+                "status": stripe_subscription.status,
+            },
+        )
         return subscription
 
     @classmethod
@@ -30,9 +42,15 @@ class StripeSubscriptionService:
             cancel_at_period_end=True,
         )
         cls.sync_subscription(subscription, stripe_subscription)
+        posthog.capture(
+            "subscription_cancelled", distinct_id=str(subscription.customer.user.pk)
+        )
 
     @classmethod
-    def switch_subscription(cls, subscription: Subscription, price: Price):
+    def switch_subscription(
+        cls, subscription: Subscription, price: Price
+    ) -> str | None:
+        """Switch to a different price and return the client_secret for 3DS if required."""
         item = subscription.items.first()
         if item is None:
             raise SubscriptionError("Subscription has no items")
@@ -50,6 +68,18 @@ class StripeSubscriptionService:
             payment_behavior="pending_if_incomplete",
         )
         cls.sync_subscription(subscription, stripe_subscription)
+        posthog.capture(
+            "subscription_switched",
+            distinct_id=str(subscription.customer.user.pk),
+            properties={
+                "new_price_id": price.stripe_price_id,
+            },
+        )
+        invoice = stripe_subscription.latest_invoice
+        confirmation_secret = invoice.confirmation_secret
+        if invoice.status == "open" and confirmation_secret:
+            return confirmation_secret.client_secret
+        return None
 
     @staticmethod
     def preview_subscription_switch(

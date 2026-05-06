@@ -1,0 +1,62 @@
+{% load wagtailcore_tags %}
+<footer class="border-t border-border px-6 pt-12 pb-8">
+  <div class="mx-auto max-w-6xl">
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+
+      <div class="col-span-2 md:col-span-1 flex flex-col justify-between">
+        <div>
+          <a href="/" class="text-lg font-bold tracking-tight">
+            hire<span class="text-brand">bmb</span>
+          </a>
+          <p class="text-xs text-muted-foreground mt-2 leading-relaxed max-w-[180px]">
+            AI-powered promotion engine for developers.
+          </p>
+        </div>
+        <div class="mt-5">
+          <p class="text-xs font-semibold text-foreground uppercase tracking-widest mb-4 lg:mb-2">Contact information</p>
+          <nav class="flex flex-col gap-3 text-sm md:text-xs text-muted-foreground" aria-label="Contact information">
+            <a href="mailto:support@hirebmb.com" class="hover:text-foreground transition-colors">support@hirebmb.com</a>
+          </nav>
+        </div>
+      </div>
+
+      <div>
+        <p class="text-xs font-semibold text-foreground uppercase tracking-widest mb-4">Product</p>
+        <nav class="flex flex-col gap-3 text-sm text-muted-foreground" aria-label="Product links">
+          <a href="/#ai-demo"      class="hover:text-foreground transition-colors">See AI in action</a>
+          <a href="/#features"     class="hover:text-foreground transition-colors">Features</a>
+          <a href="/#how-it-works" class="hover:text-foreground transition-colors">How it works</a>
+          <a href="/#pricing"      class="hover:text-foreground transition-colors">Pricing</a>
+        </nav>
+      </div>
+
+      <div>
+        <p class="text-xs font-semibold text-foreground uppercase tracking-widest mb-4">Company</p>
+        <nav class="flex flex-col gap-3 text-sm text-muted-foreground" aria-label="Company links">
+          <a href="/#testimonials" class="hover:text-foreground transition-colors">Testimonials</a>
+        </nav>
+      </div>
+
+      <div>
+        <p class="text-xs font-semibold text-foreground uppercase tracking-widest mb-4">Account</p>
+        <nav class="flex flex-col gap-3 text-sm text-muted-foreground" aria-label="Account links">
+          <a href="{% url 'tracker:login' %}"  class="hover:text-foreground transition-colors">Log in</a>
+          <a href="{% url 'tracker:signup' %}" class="hover:text-foreground transition-colors">Sign up free</a>
+          <a href="{% url 'tracker:billing' %}" class="hover:text-foreground transition-colors">Start Pro trial</a>
+        </nav>
+      </div>
+
+    </div>
+
+    <div class="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+      <p>&copy; 2026 hirebmb. All rights reserved.</p>
+      <nav class="flex flex-wrap justify-center items-center gap-4" aria-label="Legal links">
+        <a href="{% slugurl 'terms-and-conditions' %}" class="hover:text-foreground transition-colors">Terms &amp; Conditions</a>
+        <a href="{% slugurl 'privacy-policy' %}" class="hover:text-foreground transition-colors">Privacy Policy</a>
+        <a href="{% slugurl 'cookie-policy' %}" class="hover:text-foreground transition-colors">Cookie Policy</a>
+      </nav>
+    </div>
+
+  </div>
+</footer>

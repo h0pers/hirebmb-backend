@@ -1,10 +1,7 @@
-from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from apps.tracker.models import CareerEvent
-
-User = get_user_model()
 
 
 class CareerEventSerializer(serializers.ModelSerializer):
@@ -40,14 +37,6 @@ class CareerEventSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-
-
-class AdminCareerEventSerializer(CareerEventSerializer):
-    user = serializers.PrimaryKeyRelatedField(
-        required=False,
-        default=serializers.CurrentUserDefault(),
-        queryset=User.objects.all(),
-    )
 
 
 class CareerEventInlineSerializer(serializers.ModelSerializer):

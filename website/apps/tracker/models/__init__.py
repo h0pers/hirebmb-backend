@@ -4,14 +4,14 @@ from .achievement import (
     AchievementLink,
     document_upload_path,
 )
-from .analytics import AnalyticsReport
 from .career_event import CareerEvent
+from .report import Report
 
 __all__ = [
     "Achievement",
     "AchievementDocument",
     "AchievementLink",
-    "AnalyticsReport",
     "CareerEvent",
+    "Report",
     "document_upload_path",
 ]

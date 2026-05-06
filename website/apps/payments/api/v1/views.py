@@ -1,3 +1,4 @@
+from django.urls import reverse
 from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.generics import GenericAPIView, ListAPIView
@@ -9,6 +10,7 @@ from apps.payments.exceptions import StripeAPIException
 from apps.payments.models import Product
 from apps.payments.services import (
     CheckoutData,
+    CreateCustomerPortalDTO,
     StripeCheckoutService,
     StripeCustomerPortalService,
     StripeCustomerService,
@@ -34,6 +36,7 @@ from .serializers.subscriptions import (
     PreviewSubscriptionSwitchSerializer,
     RenewSubscriptionSerializer,
     SubscriptionSerializer,
+    SubscriptionSwitchOutSerializer,
     SubscriptionSwitchSerializer,
 )
 
@@ -51,7 +54,9 @@ class StripeAPIView(GenericAPIView):
 class ProductListView(ListAPIView):
     permission_classes = [AllowAny]
     serializer_class = ProductSerializer
-    queryset = Product.objects.filter(is_active=True).prefetch_related("prices")
+    queryset = Product.active_objects.prefetch_related(
+        "prices", "productfeature_set__feature"
+    )
 
 
 @checkout_schema
@@ -68,6 +73,8 @@ class CheckoutView(StripeAPIView):
                 user=request.user,
                 price=serializer.validated_data["price_id"],
                 stripe_customer=serializer.validated_data["stripe_customer"],
+                cancel_url=request.build_absolute_uri(reverse("tracker:billing")),
+                success_url=request.build_absolute_uri(reverse("tracker:billing")),
             )
         )
         out_serializer = CheckoutOutSerializer({"checkout_url": checkout_session.url})
@@ -79,9 +86,11 @@ class CustomerPortalView(StripeAPIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
-        portal_session = StripeCustomerPortalService.create_customer_portal_session(
-            request.user,
+        dto = CreateCustomerPortalDTO(
+            user=request.user,
+            return_url=request.build_absolute_uri(reverse("tracker:billing")),
         )
+        portal_session = StripeCustomerPortalService.create_customer_portal_session(dto)
         out_serializer = CustomerPortalOutSerializer({"portal_url": portal_session.url})
         return Response(out_serializer.data)
 
@@ -109,11 +118,13 @@ class SwitchSubscriptionView(StripeAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         subscription = serializer.validated_data["current_subscription"]
-        StripeSubscriptionService.switch_subscription(
+        client_secret = StripeSubscriptionService.switch_subscription(
             subscription,
             serializer.validated_data["price_id"],
         )
-        return Response(SubscriptionSerializer(subscription).data)
+        ctx = self.get_serializer_context()
+        ctx["client_secret"] = client_secret
+        return Response(SubscriptionSwitchOutSerializer(subscription, context=ctx).data)
 
 
 @switch_subscription_preview_schema

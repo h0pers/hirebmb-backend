@@ -1,0 +1,725 @@
+{% extends "cms/base.html" %}
+{% load static %}
+
+{% block body %}
+
+
+  {% include "cms/includes/header.html" %}
+
+
+  <!-- ═══════════════════════════════════════════════
+       HERO - fullscreen video background
+       Drop your video at: website/static/videos/hero.mp4
+  ════════════════════════════════════════════════ -->
+  <section class="relative min-h-screen flex flex-col overflow-hidden pt-16">
+
+    <!-- Video background -->
+    <!-- Ideal: dark coding/tech footage, 1920×1080, muted, looping -->
+    <!-- Free options: pexels.com/search/videos/coding, mixkit.co/free-stock-video/tech -->
+    <video
+      autoplay
+      muted
+      loop
+      playsinline
+      class="absolute inset-0 w-full h-full object-cover scale-105"
+    >
+      <source src="{% static 'videos/hero.mp4' %}" type="video/mp4">
+    </video>
+
+    <!-- Dark overlay -->
+    <div class="absolute inset-0 bg-black/65"></div>
+    <!-- Bottom fade - blends into page background -->
+    <div class="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background"></div>
+
+    <!-- Hero content -->
+    <div class="relative z-10 flex-1 flex items-center justify-center">
+      <div class="text-center px-6 max-w-4xl mx-auto py-12">
+
+        <!-- Badge -->
+        <div class="inline-flex items-center gap-2 bg-brand/15 border border-brand/30 text-brand text-xs font-semibold px-4 py-1.5 rounded-full mb-8 tracking-wide">
+          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L9.1 8.6 2 9.3l5 4.9-1.2 7L12 17.8l6.2 3.4-1.2-7 5-4.9-7.1-.7z"/></svg>
+          AI-Powered Promotion Engine
+        </div>
+
+        <!-- Headline -->
+        <h1 class="font-display font-bold text-[clamp(2rem,4.5vw,4.5rem)] leading-[1.05] tracking-[-0.03em] uppercase mb-6">
+          <span class="block text-white">You ship great work</span>
+          <span class="block text-white">Your manager just</span>
+          <span class="block text-brand">doesn't know it</span>
+        </h1>
+
+        <!-- Subheadline -->
+        <p class="text-lg md:text-xl text-white/70 max-w-2xl mx-auto mb-10 leading-relaxed">
+          hirebmb logs every win as you ship it. When review season hits,
+          our AI builds your promotion case - specific, quantified, ready to present.
+        </p>
+
+        <!-- CTAs -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <a href="{% url 'tracker:signup' %}" class="btn btn-primary btn-lg w-full sm:w-auto">
+            Build my promotion case
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+          <a href="#demo-video" class="btn btn-outline btn-lg w-full sm:w-auto border-white/20 text-white hover:bg-white/10">
+            See it in action
+          </a>
+        </div>
+
+        <!-- Trust line -->
+        <p class="text-xs text-white/40 mt-6">No credit card required &middot; Free plan forever</p>
+
+      </div>
+    </div>
+
+    <!-- Scroll indicator - in flow, never overlaps content -->
+    <div class="relative z-10 flex flex-col items-center gap-2 animate-bounce pb-8" aria-hidden="true">
+      <span class="text-xs text-white/30 tracking-widest uppercase">scroll</span>
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/30"><path d="m6 9 6 6 6-6"/></svg>
+    </div>
+
+  </section>
+
+
+  <main>
+
+    <!-- ═══════════════════════════════════════════════
+         TRUST BAR
+    ════════════════════════════════════════════════ -->
+    <section class="py-12 px-6 border-b border-border">
+      <div class="mx-auto max-w-4xl text-center">
+        <p class="text-xs text-muted-foreground uppercase tracking-widest mb-8 font-medium">
+          Developers from teams at
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-x-10 gap-y-6">
+
+          <!-- Stripe -->
+          <div class="flex items-center gap-2 opacity-40 grayscale">
+            <svg class="h-5 w-auto shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M13.976 9.15c-2.172-.806-3.356-1.426-3.356-2.409 0-.831.683-1.305 1.901-1.305 2.227 0 4.515.858 6.09 1.631l.89-5.494C18.252.975 15.697 0 12.165 0 9.667 0 7.589.654 6.104 1.872 4.56 3.147 3.757 4.992 3.757 7.218c0 4.039 2.467 5.76 6.476 7.219 2.585.92 3.445 1.574 3.445 2.583 0 .98-.84 1.545-2.354 1.545-1.875 0-4.965-.921-6.99-2.109l-.9 5.555C5.175 22.99 8.385 24 11.714 24c2.641 0 4.843-.624 6.328-1.813 1.664-1.305 2.525-3.236 2.525-5.732 0-4.128-2.524-5.851-6.594-7.305h.003z"/></svg>
+            <span class="text-sm font-semibold tracking-tight">Stripe</span>
+          </div>
+
+          <!-- Vercel -->
+          <div class="flex items-center gap-2 opacity-40 grayscale">
+            <svg class="h-4 w-auto shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M24 22.525H0l12-21.05z"/></svg>
+            <span class="text-sm font-semibold tracking-tight">Vercel</span>
+          </div>
+
+          <!-- Shopify -->
+          <div class="flex items-center gap-2 opacity-40 grayscale">
+            <svg class="h-5 w-auto shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M15.337 23.979l7.216-1.561s-2.604-17.613-2.625-17.73c-.018-.116-.116-.192-.213-.192s-1.985-.134-1.985-.134-.931-.91-1.312-1.272v.036c0 .001-.179-.172-.179-.172V2.9a3.718 3.718 0 0 0-3.467-2.9 1.587 1.587 0 0 0-.307.038C12.002.014 11.716 0 11.455 0 9.488 0 8.543 2.406 8.254 3.631c-.736.228-1.454.45-2.131.659-.621.192-1.274.393-1.96.6L3.1 4.892 0 23.979zM13.32 1.602c.084.231.133.526.133.895v.192c-.777.24-1.625.501-2.487.77a5.417 5.417 0 0 1 2.354-1.857zm-2.049-.556c.179 0 .355.033.527.098A6.432 6.432 0 0 0 9.16 3.281c.315-1.181 1.017-2.235 2.111-2.235zm.774 8.973s-1.021-.544-2.262-.544c-1.819 0-1.913 1.141-1.913 1.432 0 1.571 4.095 2.173 4.095 5.857 0 2.895-1.836 4.76-4.313 4.76-2.965 0-4.484-1.85-4.484-1.85l.793-2.622s1.56 1.341 2.878 1.341c.863 0 1.213-.676 1.213-1.175 0-2.054-3.357-2.142-3.357-5.54 0-2.851 2.044-5.614 6.173-5.614 1.586 0 2.373.455 2.373.455z"/></svg>
+            <span class="text-sm font-semibold tracking-tight">Shopify</span>
+          </div>
+
+          <!-- Linear -->
+          <div class="flex items-center gap-2 opacity-40 grayscale">
+            <svg class="h-4 w-auto shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M0 14.134l9.866 9.866a12.054 12.054 0 0 1-9.866-9.866zM0 9.065l14.935 14.935A12.065 12.065 0 0 1 11.97 24L0 12.03V9.065zm11.107-9.04l12.868 12.868a12.073 12.073 0 0 1-.573 2.927L8.18.155a12.064 12.064 0 0 1 2.926-.13zM5.98.703l17.317 17.317a12.01 12.01 0 0 1-1.532 2.36L3.617 2.234A12.019 12.019 0 0 1 5.98.703z"/></svg>
+            <span class="text-sm font-semibold tracking-tight">Linear</span>
+          </div>
+
+          <!-- Figma -->
+          <div class="flex items-center gap-2 opacity-40 grayscale">
+            <svg class="h-5 w-auto shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M15.852 8.981h-4.588V0h4.588c2.476 0 4.49 2.014 4.49 4.49s-2.014 4.491-4.49 4.491zM12.735 7.51h3.117c1.665 0 3.019-1.355 3.019-3.019s-1.354-3.019-3.019-3.019h-3.117V7.51zm0 1.471H8.148c-2.476 0-4.49-2.014-4.49-4.49S5.672 0 8.148 0h4.588v8.981zm-4.587-7.51c-1.665 0-3.019 1.355-3.019 3.019s1.354 3.019 3.019 3.019h3.117V1.471H8.148zm4.587 15.019H8.148c-2.476 0-4.49-2.014-4.49-4.49s2.014-4.49 4.49-4.49h4.588v8.98zM8.148 8.981c-1.665 0-3.019 1.355-3.019 3.019s1.354 3.019 3.019 3.019h3.117V8.981H8.148zM8.172 24c-2.489 0-4.515-2.014-4.515-4.49s2.026-4.49 4.515-4.49h4.563v4.49c0 2.476-2.014 4.49-4.563 4.49zm-.024-7.51c-1.665 0-3.019 1.355-3.019 3.019 0 1.665 1.354 3.019 3.019 3.019 1.665 0 3.019-1.354 3.019-3.019v-3.019H8.148zm7.704.491c-2.476 0-4.49-2.014-4.49-4.49s2.014-4.49 4.49-4.49 4.49 2.014 4.49 4.49-2.014 4.49-4.49 4.49zm0-7.51c-1.665 0-3.019 1.355-3.019 3.019s1.354 3.019 3.019 3.019 3.019-1.354 3.019-3.019-1.354-3.019-3.019-3.019z"/></svg>
+            <span class="text-sm font-semibold tracking-tight">Figma</span>
+          </div>
+
+          <!-- Notion -->
+          <div class="flex items-center gap-2 opacity-40 grayscale">
+            <svg class="h-4 w-auto shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.214.98l14.523-.84c.841-.046.935-.56.935-1.167V6.354c0-.606-.233-.933-.748-.887l-15.177.887c-.56.047-.747.327-.747.933zm14.337.745c.093.42 0 .84-.42.888l-.7.14v10.264c-.608.327-1.168.514-1.635.514-.748 0-.935-.234-1.495-.933l-4.577-7.186v6.952L12.21 19s0 .84-1.168.84l-3.222.186c-.093-.186 0-.653.327-.746l.84-.233V9.854L7.822 9.76c-.094-.42.14-1.026.793-1.073l3.456-.233 4.764 7.279v-6.44l-1.215-.139c-.093-.514.28-.887.747-.933zM1.936 1.035l13.31-.98c1.634-.14 2.055-.047 3.082.7l4.249 2.986c.7.513.934.653.934 1.213v16.378c0 1.026-.373 1.634-1.68 1.726l-15.458.934c-.98.047-1.448-.093-1.962-.747l-3.129-4.06c-.56-.747-.793-1.306-.793-1.96V2.667c0-.839.374-1.54 1.447-1.632z"/></svg>
+            <span class="text-sm font-semibold tracking-tight">Notion</span>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ═══════════════════════════════════════════════
+         PAIN POINTS
+    ════════════════════════════════════════════════ -->
+    <section class="py-28 px-6 border-b border-border relative overflow-hidden">
+
+      <!-- Subtle brand glow behind headline -->
+      <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-brand/5 rounded-full blur-3xl pointer-events-none" aria-hidden="true"></div>
+
+      <!-- Headline block -->
+      <div class="mx-auto max-w-6xl text-center mb-16 relative">
+        <p class="text-xs font-mono text-brand tracking-widest uppercase mb-8">The promotion gap</p>
+        <h2 class="font-display font-bold leading-[0.9] tracking-[-0.04em] uppercase text-[clamp(3rem,8vw,8.5rem)]">
+          <span class="block text-foreground">You do the work</span>
+          <span class="block text-brand">Someone else</span>
+          <span class="block text-foreground">gets promoted</span>
+        </h2>
+        <p class="text-muted-foreground text-lg md:text-xl mt-10 max-w-lg mx-auto leading-relaxed">
+          It's not who's most skilled. It's who can prove it.
+        </p>
+      </div>
+
+      <!-- Stats row - instant gut-punch -->
+      <div class="mx-auto max-w-3xl mb-20">
+        <div class="grid grid-cols-1 sm:grid-cols-3 border border-border rounded-2xl overflow-hidden bg-card/50 divide-y sm:divide-y-0 sm:divide-x divide-border">
+          <div class="px-6 py-6 text-center">
+            <div class="text-3xl font-bold text-foreground tabular-nums">3 wks</div>
+            <div class="text-xs text-muted-foreground mt-2 leading-snug">average recall window at review time</div>
+          </div>
+          <div class="px-6 py-6 text-center">
+            <div class="text-3xl font-bold text-brand tabular-nums">$30k+</div>
+            <div class="text-xs text-muted-foreground mt-2 leading-snug">average salary gap from a missed promotion</div>
+          </div>
+          <div class="px-6 py-6 text-center">
+            <div class="text-3xl font-bold text-foreground tabular-nums">1 in 3</div>
+            <div class="text-xs text-muted-foreground mt-2 leading-snug">promotions go to the loudest, not the best</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pain scenarios -->
+      <div class="mx-auto max-w-5xl space-y-4">
+
+        <div class="group border border-border rounded-2xl p-8 md:p-10 hover:border-brand/40 hover:bg-brand/[0.02] transition-all duration-300">
+          <div class="flex flex-col md:flex-row md:items-start gap-6 md:gap-12">
+            <div class="text-[4.5rem] md:text-[6rem] font-bold leading-none text-brand/10 font-display shrink-0 tabular-nums group-hover:text-brand/20 transition-colors duration-300" aria-hidden="true">01</div>
+            <div class="flex-1 min-w-0">
+              <h3 class="font-semibold text-xl md:text-2xl leading-snug mb-4">
+                Review season hits.<br class="hidden md:block">Your mind goes blank.
+              </h3>
+              <blockquote class="text-brand/80 italic text-sm md:text-base mb-5 border-l-2 border-brand/40 pl-4 leading-relaxed">
+                "I know I shipped a ton this year, but I can't remember the specifics..."
+              </blockquote>
+              <p class="text-sm text-muted-foreground leading-relaxed max-w-xl">
+                12 months heads-down, building and shipping. But when your manager asks for wins,
+                you can only recall the last three weeks. A year of impact - invisible.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="group border border-border rounded-2xl p-8 md:p-10 hover:border-brand/40 hover:bg-brand/[0.02] transition-all duration-300">
+          <div class="flex flex-col md:flex-row md:items-start gap-6 md:gap-12">
+            <div class="text-[4.5rem] md:text-[6rem] font-bold leading-none text-brand/10 font-display shrink-0 tabular-nums group-hover:text-brand/20 transition-colors duration-300" aria-hidden="true">02</div>
+            <div class="flex-1 min-w-0">
+              <h3 class="font-semibold text-xl md:text-2xl leading-snug mb-4">
+                Your best work happened at 2am.<br class="hidden md:block">Nobody saw it.
+              </h3>
+              <blockquote class="text-brand/80 italic text-sm md:text-base mb-5 border-l-2 border-brand/40 pl-4 leading-relaxed">
+                "I fixed the bug that was killing revenue. I don't think my manager even knows."
+              </blockquote>
+              <p class="text-sm text-muted-foreground leading-relaxed max-w-xl">
+                The critical fix. The teammate you unblocked. The 40% performance gain nobody asked for.
+                If you didn't document it, it didn't happen.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="group border border-border rounded-2xl p-8 md:p-10 hover:border-brand/40 hover:bg-brand/[0.02] transition-all duration-300">
+          <div class="flex flex-col md:flex-row md:items-start gap-6 md:gap-12">
+            <div class="text-[4.5rem] md:text-[6rem] font-bold leading-none text-brand/10 font-display shrink-0 tabular-nums group-hover:text-brand/20 transition-colors duration-300" aria-hidden="true">03</div>
+            <div class="flex-1 min-w-0">
+              <h3 class="font-semibold text-xl md:text-2xl leading-snug mb-4">
+                "I think I had a good year"<br class="hidden md:block">is not a promo case.
+              </h3>
+              <blockquote class="text-brand/80 italic text-sm md:text-base mb-5 border-l-2 border-brand/40 pl-4 leading-relaxed">
+                "I know I deserve this, but I struggle to articulate exactly why."
+              </blockquote>
+              <p class="text-sm text-muted-foreground leading-relaxed max-w-xl">
+                Promo committees need quantified impact, scope evidence, and business outcomes.
+                Feelings don't make the packet. Data does.
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Bridge to solution -->
+      <div class="mx-auto max-w-xl text-center mt-16">
+        <p class="text-muted-foreground text-base md:text-lg leading-relaxed">
+          This isn't about your skills. You're already good enough.<br>
+          It's about <span class="text-foreground font-semibold">evidence</span> - and evidence requires a system.
+        </p>
+      </div>
+
+    </section>
+
+
+    <!-- ═══════════════════════════════════════════════
+         AI DEMO SHOWCASE - the money section
+    ════════════════════════════════════════════════ -->
+    <section id="ai-demo" class="py-24 px-6 border-b border-border">
+      <div class="mx-auto max-w-6xl">
+
+        <div class="text-center mb-16">
+          <div class="inline-flex items-center gap-2 bg-brand/10 border border-brand/20 text-brand text-xs font-semibold px-3 py-1 rounded-full mb-6 tracking-wide">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L9.1 8.6 2 9.3l5 4.9-1.2 7L12 17.8l6.2 3.4-1.2-7 5-4.9-7.1-.7z"/></svg>
+            AI in action
+          </div>
+          <h2 class="font-display text-3xl md:text-5xl font-bold tracking-tight mb-4">
+            From scattered wins<br>to a promotion case
+          </h2>
+          <p class="text-muted-foreground max-w-xl mx-auto">
+            You log what you ship in 30 seconds. Our AI does the rest.
+          </p>
+        </div>
+
+        <div id="ai-chat-demo" data-signup-url="{% url 'tracker:signup' %}"></div>
+      </div>
+    </section>
+
+
+    <!-- ═══════════════════════════════════════════════
+         FEATURES
+    ════════════════════════════════════════════════ -->
+    <section id="features" class="py-24 px-6 border-b border-border">
+      <div class="mx-auto max-w-6xl">
+
+        <div class="text-center mb-16">
+          <h2 class="font-display text-3xl md:text-4xl font-bold tracking-tight mb-4">Everything you need to get promoted</h2>
+          <p class="text-muted-foreground max-w-xl mx-auto">
+            Built around one goal: turning your daily work into career advancement.
+          </p>
+        </div>
+
+        <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
+
+          <div class="bg-card border border-border rounded-xl p-6 hover:border-brand/30 transition-colors group">
+            <div class="w-10 h-10 rounded-lg bg-brand/10 flex items-center justify-center mb-4 group-hover:bg-brand/20 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L9.1 8.6 2 9.3l5 4.9-1.2 7L12 17.8l6.2 3.4-1.2-7 5-4.9-7.1-.7z"/></svg>
+            </div>
+            <h3 class="font-semibold text-base mb-2">AI Promotion Writer</h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              Feed it your log. Get a promo doc back - structured, impact-focused, and written
+              in the language promo committees understand.
+            </p>
+          </div>
+
+          <div class="bg-card border border-border rounded-xl p-6 hover:border-brand/30 transition-colors group">
+            <div class="w-10 h-10 rounded-lg bg-brand/10 flex items-center justify-center mb-4 group-hover:bg-brand/20 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            </div>
+            <h3 class="font-semibold text-base mb-2">30-Second Win Logging</h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              Capture a win in the time it takes to send a Slack message. Add context, links,
+              and metrics - or just the headline. Never lose a moment again.
+            </p>
+          </div>
+
+          <div class="bg-card border border-border rounded-xl p-6 hover:border-brand/30 transition-colors group">
+            <div class="w-10 h-10 rounded-lg bg-brand/10 flex items-center justify-center mb-4 group-hover:bg-brand/20 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </div>
+            <h3 class="font-semibold text-base mb-2">Skill Evidence Builder</h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              Achievements automatically map to skills. Build a data-backed narrative of your
+              growth and expertise - exactly what L+1 requires.
+            </p>
+          </div>
+
+          <div class="bg-card border border-border rounded-xl p-6 hover:border-brand/30 transition-colors group">
+            <div class="w-10 h-10 rounded-lg bg-brand/10 flex items-center justify-center mb-4 group-hover:bg-brand/20 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </div>
+            <h3 class="font-semibold text-base mb-2">Review-Ready Reports</h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              Generate Q1 summaries, annual reports, interview prep docs, and full promotion
+              packets. Export to PDF or Markdown in one click.
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ═══════════════════════════════════════════════
+         HOW IT WORKS
+    ════════════════════════════════════════════════ -->
+    <section id="how-it-works" class="py-24 px-6 border-b border-border">
+      <div class="mx-auto max-w-4xl">
+
+        <div class="text-center mb-16">
+          <h2 class="font-display text-3xl md:text-4xl font-bold tracking-tight mb-4">Simple by design</h2>
+          <p class="text-muted-foreground">
+            You focus on shipping. hirebmb handles the rest.
+          </p>
+        </div>
+
+        <ol class="space-y-16">
+
+          <!-- Step 1 -->
+          <li class="flex flex-col md:flex-row items-center gap-8 md:gap-16">
+            <div class="md:w-1/2 text-center md:text-right order-2 md:order-1">
+              <div class="text-xs font-mono text-brand mb-2 tracking-widest">STEP 01</div>
+              <h3 class="text-xl font-semibold mb-3">Log the win - in 30 seconds</h3>
+              <p class="text-muted-foreground text-sm leading-relaxed">
+                Just shipped something? Got good feedback? Fixed a gnarly bug? Log it while it's
+                fresh. Title, impact, date. That's it. Our AI fills in the rest later.
+              </p>
+            </div>
+            <div class="w-12 h-12 rounded-full bg-brand text-black font-bold text-lg flex items-center justify-center shrink-0 order-1 md:order-2" aria-hidden="true">1</div>
+            <div class="md:w-1/2 w-full order-3">
+              <div class="bg-card border border-border rounded-xl p-4 font-mono text-sm">
+                <div class="flex items-center gap-1.5 mb-3" aria-hidden="true">
+                  <span class="w-3 h-3 rounded-full bg-red-500/50"></span>
+                  <span class="w-3 h-3 rounded-full bg-yellow-500/50"></span>
+                  <span class="w-3 h-3 rounded-full bg-green-500/50"></span>
+                  <span class="text-muted-foreground text-xs ml-1">New Achievement</span>
+                </div>
+                <div class="space-y-1.5 text-xs">
+                  <div><span class="text-brand">title </span> <span class="text-foreground">Reduced API latency by 40%</span></div>
+                  <div><span class="text-brand">impact</span> <span class="text-foreground">P95: 800ms → 480ms</span></div>
+                  <div><span class="text-brand">skills</span> <span class="text-foreground">PostgreSQL, Redis, perf</span></div>
+                  <div><span class="text-brand">date  </span> <span class="text-foreground">2026-03-17</span></div>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <!-- Step 2 -->
+          <li class="flex flex-col md:flex-row items-center gap-8 md:gap-16">
+            <div class="md:w-1/2 w-full order-3 md:order-1">
+              <div class="bg-card border border-border rounded-xl p-4 text-sm">
+                <div class="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wider flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" class="text-brand" aria-hidden="true"><path d="M12 2L9.1 8.6 2 9.3l5 4.9-1.2 7L12 17.8l6.2 3.4-1.2-7 5-4.9-7.1-.7z"/></svg>
+                  AI enriching your log…
+                </div>
+                <div class="space-y-2 text-xs text-muted-foreground">
+                  <div class="flex items-center gap-2"><span class="text-brand">✓</span> Quantified business impact identified</div>
+                  <div class="flex items-center gap-2"><span class="text-brand">✓</span> Mapped to 3 skill areas</div>
+                  <div class="flex items-center gap-2"><span class="text-brand">✓</span> Linked to career level expectations</div>
+                  <div class="flex items-center gap-2"><span class="text-brand">✓</span> Promotion narrative updated</div>
+                </div>
+              </div>
+            </div>
+            <div class="w-12 h-12 rounded-full bg-brand text-black font-bold text-lg flex items-center justify-center shrink-0 order-1 md:order-2" aria-hidden="true">2</div>
+            <div class="md:w-1/2 text-center md:text-left order-2 md:order-3">
+              <div class="text-xs font-mono text-brand mb-2 tracking-widest">STEP 02</div>
+              <h3 class="text-xl font-semibold mb-3">AI organises and enhances</h3>
+              <p class="text-muted-foreground text-sm leading-relaxed">
+                Our AI enriches every entry - mapping impact to business outcomes, identifying
+                leadership signals, and building your promotion narrative in the background.
+              </p>
+            </div>
+          </li>
+
+          <!-- Step 3 -->
+          <li class="flex flex-col md:flex-row items-center gap-8 md:gap-16">
+            <div class="md:w-1/2 text-center md:text-right order-2 md:order-1">
+              <div class="text-xs font-mono text-brand mb-2 tracking-widest">STEP 03</div>
+              <h3 class="text-xl font-semibold mb-3">Walk in ready. Walk out promoted.</h3>
+              <p class="text-muted-foreground text-sm leading-relaxed">
+                When review season hits, generate your promotion case in one click.
+                Specific impact. Quantified results. The exact evidence promo committees
+                need to say yes.
+              </p>
+            </div>
+            <div class="w-12 h-12 rounded-full bg-brand text-black font-bold text-lg flex items-center justify-center shrink-0 order-1 md:order-2" aria-hidden="true">3</div>
+            <div class="md:w-1/2 w-full order-3">
+              <div class="bg-card border border-border rounded-xl p-4 text-sm">
+                <div class="text-xs text-muted-foreground mb-3 font-medium uppercase tracking-wider">Q1 2026 - Promotion Case</div>
+                <ul class="space-y-2 text-xs">
+                  <li class="flex items-start gap-2">
+                    <span class="text-brand mt-0.5" aria-hidden="true">▸</span>
+                    <span class="text-muted-foreground">Auth migration - 94% reduction in login errors, 50k DAU</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-brand mt-0.5" aria-hidden="true">▸</span>
+                    <span class="text-muted-foreground">API latency −40%, directly improving highest-revenue flow</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-brand mt-0.5" aria-hidden="true">▸</span>
+                    <span class="text-muted-foreground">Prevented $18k MRR loss - resolved in &lt;2 hours</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-brand mt-0.5" aria-hidden="true">▸</span>
+                    <span class="text-muted-foreground">Led org-wide architecture review, mentored 2 engineers</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </li>
+
+        </ol>
+      </div>
+    </section>
+
+
+    <!-- ═══════════════════════════════════════════════
+         VIDEO DEMO
+    ════════════════════════════════════════════════ -->
+    <section id="demo" class="py-24 px-6 border-b border-border">
+      <div class="mx-auto max-w-4xl">
+
+        <div class="text-center mb-12">
+          <div class="inline-flex items-center gap-2 bg-brand/10 border border-brand/20 text-brand text-xs font-semibold px-3 py-1 rounded-full mb-6 tracking-wide">
+            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3l14 9-14 9V3z"/></svg>
+            Product walkthrough
+          </div>
+          <h2 class="font-display text-3xl md:text-4xl font-bold tracking-tight mb-4">See it in 60 seconds</h2>
+          <p class="text-muted-foreground max-w-md mx-auto">
+            From logging your first win to a ready-to-share promotion case. No fluff.
+          </p>
+        </div>
+
+        <!-- Video player -->
+        <div class="bg-card border border-border rounded-xl overflow-hidden shadow-xl">
+
+          <!-- Window chrome -->
+          <div class="flex items-center gap-3 px-4 py-3 border-b border-border bg-secondary/30">
+            <div class="flex gap-1.5" aria-hidden="true">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500/60"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-yellow-500/60"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-green-500/60"></span>
+            </div>
+            <span class="text-xs font-mono text-muted-foreground">hirebmb - product demo</span>
+          </div>
+
+          <!-- Video -->
+          <div class="relative bg-black aspect-video group">
+            <video
+              id="demo-video"
+              class="w-full h-full object-cover"
+              preload="none"
+              poster=""
+              controls
+            >
+              <source src="{% static 'videos/hero.mp4' %}" type="video/mp4">
+              Your browser does not support video playback.
+            </video>
+
+            <!-- Custom play overlay - hides once video starts via JS -->
+            <div
+              id="video-play-overlay"
+              class="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/50 cursor-pointer transition-opacity"
+              onclick="document.getElementById('demo-video').play(); this.style.opacity='0'; this.style.pointerEvents='none';"
+            >
+              <div class="w-16 h-16 rounded-full bg-brand flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="black" aria-hidden="true"><path d="M5 3l14 9-14 9V3z"/></svg>
+              </div>
+              <span class="text-white/70 text-sm font-medium">Watch the demo</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Below video - small reassurance -->
+        <p class="text-center text-xs text-muted-foreground mt-5">
+          1:02 min &middot; No signup required to watch
+        </p>
+
+      </div>
+    </section>
+
+
+    <!-- ═══════════════════════════════════════════════
+         TESTIMONIALS
+    ════════════════════════════════════════════════ -->
+    <section id="testimonials" class="py-24 px-6 border-b border-border">
+      <div class="mx-auto max-w-5xl">
+
+        <div class="text-center mb-16">
+          <h2 class="font-display text-3xl md:text-4xl font-bold tracking-tight mb-4">Developers who got the promotion</h2>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-6">
+
+          <figure class="bg-card border border-border rounded-xl p-7">
+            <div class="text-brand text-4xl leading-none mb-4 font-serif" aria-hidden="true">"</div>
+            <blockquote class="text-foreground leading-relaxed mb-6">
+              hirebmb gave me the evidence to go from L4 to L5. My promo doc practically
+              wrote itself - three pages of quantified impact my manager literally quoted
+              in the committee meeting.
+            </blockquote>
+            <figcaption class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-brand/20 flex items-center justify-center text-brand font-bold text-sm" aria-hidden="true">A</div>
+              <div>
+                <div class="text-sm font-semibold">Alex K.</div>
+                <div class="text-xs text-muted-foreground">Software Engineer → Senior SWE</div>
+              </div>
+            </figcaption>
+          </figure>
+
+          <figure class="bg-card border border-border rounded-xl p-7">
+            <div class="text-brand text-4xl leading-none mb-4 font-serif" aria-hidden="true">"</div>
+            <blockquote class="text-foreground leading-relaxed mb-6">
+              I used to blank completely in every review. Now I walk in with a structured
+              impact doc and spend the meeting talking about the future, not scrambling
+              to remember my past. Got Staff in 8 months.
+            </blockquote>
+            <figcaption class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-brand/20 flex items-center justify-center text-brand font-bold text-sm" aria-hidden="true">S</div>
+              <div>
+                <div class="text-sm font-semibold">Sarah M.</div>
+                <div class="text-xs text-muted-foreground">Senior Engineer → Staff Engineer</div>
+              </div>
+            </figcaption>
+          </figure>
+
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ═══════════════════════════════════════════════
+         PRICING
+    ════════════════════════════════════════════════ -->
+    <section id="pricing" class="py-24 px-6 border-b border-border">
+      <div class="mx-auto max-w-4xl">
+
+        <div class="flex flex-wrap items-center justify-between gap-8 mb-12">
+          <div>
+            <h2 class="font-display text-3xl md:text-4xl font-bold tracking-tight mb-2">Invest in your career</h2>
+            <p class="text-muted-foreground">
+              One promotion pays for years of hirebmb. Start free.
+            </p>
+          </div>
+          <div id="pricing-toggle" class="shrink-0"></div>
+        </div>
+
+        <div class="grid {% if products|length == 0 %}md:grid-cols-1{% elif products|length == 1 %}md:grid-cols-2{% else %}md:grid-cols-3{% endif %} gap-6 max-w-4xl mx-auto">
+
+          <!-- Free plan -->
+          <div class="bg-card border border-border rounded-xl p-7 flex flex-col">
+            <div class="text-sm font-medium text-muted-foreground mb-4">Free</div>
+            <div class="text-4xl font-bold mb-1">$0</div>
+            <div class="text-sm text-muted-foreground mb-8">forever</div>
+            <ul class="space-y-3 text-sm mb-8 flex-1" role="list">
+              <li class="flex items-center gap-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                Up to 20 achievements
+              </li>
+              <li class="flex items-center gap-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                Skill tracking
+              </li>
+              <li class="flex items-center gap-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                Career timeline
+              </li>
+              <li class="flex items-center gap-3 text-muted-foreground/40">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                Export to PDF / Markdown
+              </li>
+              <li class="flex items-center gap-3 text-muted-foreground/40">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                AI Career Advisor chat
+              </li>
+            </ul>
+            <a href="{% url 'tracker:signup' %}" class="btn btn-outline btn-md w-full justify-center mt-auto">
+              Get started free
+            </a>
+          </div>
+
+          {% for product in products %}
+          <div class="bg-card {% if product.is_popular %}border-2 border-brand{% else %}border border-border{% endif %} rounded-xl p-7 relative flex flex-col">
+
+            {% if product.is_popular %}
+            <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-brand text-black text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap">
+              MOST POPULAR
+            </div>
+            {% endif %}
+
+            <div class="text-sm font-medium {% if product.is_popular %}text-brand{% else %}text-muted-foreground{% endif %} mb-4">
+              {{ product.name }}
+            </div>
+
+            <div class="flex items-baseline gap-1 mb-1">
+              <span class="text-4xl font-bold">
+                {% if product.monthly and product.annual %}
+                  <span class="monthly-content">${{ product.monthly.amount }}</span>
+                  <span class="annual-content">${{ product.annual.amount_per_month }}</span>
+                {% elif product.monthly %}
+                  ${{ product.monthly.amount }}
+                {% elif product.annual %}
+                  ${{ product.annual.amount_per_month }}
+                {% endif %}
+              </span>
+              <span class="text-muted-foreground text-sm">/month</span>
+            </div>
+            <div class="text-sm text-muted-foreground mb-1">
+              {% if product.monthly and product.annual %}
+                <span class="monthly-content">{{ product.monthly.billed_label }}</span>
+                <span class="annual-content">{{ product.annual.billed_label }}</span>
+              {% elif product.monthly %}
+                {{ product.monthly.billed_label }}
+              {% elif product.annual %}
+                {{ product.annual.billed_label }}
+              {% endif %}
+            </div>
+            {% if product.monthly and product.annual %}
+              {% if product.monthly.trial_period_days %}<p class="trial-badge monthly-content mb-6">✦ {{ product.monthly.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
+              {% if product.annual.trial_period_days %}<p class="trial-badge annual-content mb-6">✦ {{ product.annual.trial_period_days }}-day free trial</p>{% endif %}
+            {% elif product.monthly %}
+              {% if product.monthly.trial_period_days %}<p class="trial-badge mb-6">✦ {{ product.monthly.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
+            {% elif product.annual %}
+              {% if product.annual.trial_period_days %}<p class="trial-badge mb-6">✦ {{ product.annual.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
+            {% else %}
+              <p class="mb-8"></p>
+            {% endif %}
+
+            {% if product.features %}
+            <ul class="space-y-3 text-sm mb-8 flex-1" role="list">
+              {% for feat in product.features %}
+              <li class="flex items-center gap-3 {% if not feat.is_included %}text-muted-foreground/40{% endif %}">
+                {% if feat.is_included %}
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                {% else %}
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                {% endif %}
+                {{ feat.text }}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+
+            <a
+              href="{% url 'tracker:billing' %}"
+              class="{% if product.is_popular %}btn btn-primary{% else %}btn btn-outline{% endif %} btn-md w-full justify-center mt-auto"
+            >
+              {% if product.monthly and product.annual %}
+                <span class="monthly-content">{% if product.monthly.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}</span>
+                <span class="annual-content">{% if product.annual.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}</span>
+              {% elif product.monthly %}
+                {% if product.monthly.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}
+              {% elif product.annual %}
+                {% if product.annual.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}
+              {% else %}
+                Subscribe
+              {% endif %}
+            </a>
+
+          </div>
+          {% endfor %}
+
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ═══════════════════════════════════════════════
+         FINAL CTA
+    ════════════════════════════════════════════════ -->
+    <section class="py-32 px-6">
+      <div class="mx-auto max-w-3xl text-center">
+        <h2 class="font-display text-4xl md:text-6xl font-bold tracking-tight mb-6 leading-tight">
+          Stop letting your best<br>work go unnoticed.
+        </h2>
+        <p class="text-muted-foreground text-lg mb-10 max-w-xl mx-auto">
+          Every day without hirebmb is a win you might forget and a raise you might not get.
+          Start logging today. Your future promotion will thank you.
+        </p>
+        <a href="{% url 'tracker:signup' %}" class="btn btn-primary btn-lg">
+          <span class="sm:hidden">Build my promotion case</span>
+          <span class="hidden sm:inline">Build my promotion case - it's free</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </a>
+        <p class="text-xs text-muted-foreground mt-4">No credit card required &middot; Free plan forever &middot; Cancel anytime</p>
+      </div>
+    </section>
+
+  </main>
+
+
+  {% include "cms/includes/footer.html" %}
+
+
+{% endblock %}

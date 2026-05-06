@@ -35,12 +35,15 @@ components = [
     "components/auth.py",
     "components/rest_framework.py",
     "components/celery.py",
-    "components/ckeditor.py",
     "components/stripe.py",
+    "components/plans.py",
+    "components/analytics.py",
+    "components/vite.py",
+    "components/ai.py",
 ]
 
 # Environment-specific settings
 environment = f"environments/{DJANGO_ENV}.py"
 
 # Include all settings
-include(*components, environment)
+include(*components, environment, "components/finalize.py")
