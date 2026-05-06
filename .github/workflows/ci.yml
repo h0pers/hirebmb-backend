@@ -27,26 +27,26 @@ jobs:
 
       - name: Create .env file
         run: |
-          cat > .env <<EOF
-DJANGO_ENV=test
-DATABASE_URL=postgres://test:test@localhost:5432/test
-CACHE_URL=redis://localhost:6379/0
-CELERY_BROKER_URL=redis://localhost:6379/0
-STRIPE_SECRET_KEY=sk_test_fake
-STRIPE_WEBHOOK_SECRET=whsec_fake
-GOOGLE_CLIENT_ID=fake-google-client-id
-GOOGLE_CLIENT_SECRET=fake-google-client-secret
-ANTHROPIC_API_KEY=fake-anthropic-api-key
-EOF
+          {
+            echo "DJANGO_ENV=test"
+            echo "DATABASE_URL=postgres://test:test@localhost:5432/test"
+            echo "CACHE_URL=redis://localhost:6379/0"
+            echo "CELERY_BROKER_URL=redis://localhost:6379/0"
+            echo "STRIPE_SECRET_KEY=sk_test_fake"
+            echo "STRIPE_WEBHOOK_SECRET=whsec_fake"
+            echo "GOOGLE_CLIENT_ID=fake-google-client-id"
+            echo "GOOGLE_CLIENT_SECRET=fake-google-client-secret"
+            echo "ANTHROPIC_API_KEY=fake-anthropic-api-key"
+          } > .env
 
       - name: Create frontend .env file
         run: |
-          cat > frontend/.env <<EOF
-VITE_STRIPE_PUBLISHABLE_KEY=pk_test_fake
-VITE_GOOGLE_CLIENT_ID=fake-google-client-id
-VITE_POSTHOG_API_KEY=
-VITE_BASE_URL=/static/dist/
-EOF
+          {
+            echo "VITE_STRIPE_PUBLISHABLE_KEY=pk_test_fake"
+            echo "VITE_GOOGLE_CLIENT_ID=fake-google-client-id"
+            echo "VITE_POSTHOG_API_KEY="
+            echo "VITE_BASE_URL=/static/dist/"
+          } > frontend/.env
 
       - name: Build
         uses: docker/build-push-action@v6
