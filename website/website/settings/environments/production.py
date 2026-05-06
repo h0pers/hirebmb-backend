@@ -18,12 +18,17 @@ SECRET_KEY = env.str("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS")
 
 FRONTEND_BASE_URL = env.str("FRONTEND_BASE_URL")
+GOOGLE_CLIENT_ID = env.str("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = env.str("GOOGLE_CLIENT_SECRET")
+STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY")
+STRIPE_WEBHOOK_SECRET = env.str("STRIPE_WEBHOOK_SECRET")
+ANTHROPIC_API_KEY = env.str("ANTHROPIC_API_KEY")
+CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 # Security settings for production
 SESSION_COOKIE_SECURE = True
 SECURE_SSL_REDIRECT = True
 CSRF_COOKIE_SECURE = True
-CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 # HSTS settings
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 7 * 2  # 2 weeks
@@ -67,28 +72,24 @@ AWS_S3_OBJECT_PARAMETERS = {"CacheControl": "max-age=86400"}
 
 STATIC_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/static/"
 
-# Analytics
-SENTRY_DSN = env.str("SENTRY_DSN")
-POSTHOG_API_KEY = env.str("POSTHOG_API_KEY")
-GOOGLE_ANALYTICS_ID = env.str("GOOGLE_ANALYTICS_ID")
 
-
-sentry_sdk.init(
-    dsn=SENTRY_DSN,
-    environment="production",
-    integrations=[
-        DjangoIntegration(
-            middleware_spans=True,
-            cache_spans=True,
-        ),
-        RedisIntegration(),
-        CeleryIntegration(),
-        LoggingIntegration(
-            level=None,  # breadcrumbs from all log levels
-            event_level=None,  # don't auto-create Sentry events from logs
-        ),
-    ],
-    traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
-    send_default_pii=True,  # intentional: attaches user id/email to events
-    enable_logs=True,
-)
+if SENTRY_DSN:
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment="production",
+        integrations=[
+            DjangoIntegration(
+                middleware_spans=True,
+                cache_spans=True,
+            ),
+            RedisIntegration(),
+            CeleryIntegration(),
+            LoggingIntegration(
+                level=None,  # breadcrumbs from all log levels
+                event_level=None,  # don't auto-create Sentry events from logs
+            ),
+        ],
+        traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
+        send_default_pii=True,  # intentional: attaches user id/email to events
+        enable_logs=True,
+    )

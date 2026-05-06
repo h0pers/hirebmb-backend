@@ -1,3 +1,5 @@
+from urllib.parse import urljoin
+
 from django.urls import reverse_lazy
 
 from website.settings import env
@@ -19,19 +21,19 @@ SOCIALACCOUNT_PROVIDERS = {
         "AUTH_PARAMS": {"access_type": "online"},
         "OAUTH_PKCE_ENABLED": True,
         "APP": {
-            "client_id": env.str("GOOGLE_CLIENT_ID"),
-            "secret": env.str("GOOGLE_CLIENT_SECRET"),
+            "client_id": env.str("GOOGLE_CLIENT_ID", default=""),
+            "secret": env.str("GOOGLE_CLIENT_SECRET", default=""),
         },
     }
 }
 
-GOOGLE_OAUTH_CALLBACK_BASE_URL = env.str("GOOGLE_OAUTH_CALLBACK_BASE_URL")
+OAUTH_CALLBACK_BASE_URL = urljoin(FRONTEND_BASE_URL, "app/auth/callback")
 
 AUTH_KIT = {
     "FRONTEND_BASE_URL": FRONTEND_BASE_URL,
     "USER_SERIALIZER": "apps.authentication.api.v1.serializers.UserSerializer",
-    "SOCIAL_LOGIN_CALLBACK_BASE_URL": GOOGLE_OAUTH_CALLBACK_BASE_URL,
-    "SOCIAL_CONNECT_CALLBACK_BASE_URL": GOOGLE_OAUTH_CALLBACK_BASE_URL,
+    "SOCIAL_LOGIN_CALLBACK_BASE_URL": OAUTH_CALLBACK_BASE_URL,
+    "SOCIAL_CONNECT_CALLBACK_BASE_URL": OAUTH_CALLBACK_BASE_URL,
     "PASSWORD_RESET_CONFIRM_PATH": reverse_lazy("tracker:password-reset-confirm"),
     "REGISTER_EMAIL_CONFIRM_PATH": reverse_lazy("tracker:verify-email"),
 }
