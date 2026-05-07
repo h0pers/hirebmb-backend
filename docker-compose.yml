@@ -28,10 +28,12 @@ services:
       - postgres
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.production.rule=Host(`${MY_DOMAIN}`)"
-      - "traefik.http.routers.production.entrypoints=websecure"
-      - "traefik.http.routers.production.tls.certresolver=le-resolver"
-      - "traefik.http.routers.production.priority=1"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.rule=Host(`${MY_DOMAIN}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.tls.certresolver=le"
+    networks:
+      - default
+      - traefik-public
 
   celery:
     image: backend
@@ -46,31 +48,12 @@ services:
       - postgres
       - redis
 
-  reverse-proxy:
-    image: traefik:v3.6
-    env_file: .env
-    restart: unless-stopped
-    command:
-      #- "--log.level=DEBUG"
-      - "--api.insecure=true"
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.websecure.address=:443"
-      - "--certificatesresolvers.le-resolver.acme.httpchallenge=true"
-      - "--certificatesresolvers.le-resolver.acme.httpchallenge.entrypoint=web"
-      - "--certificatesresolvers.le-resolver.acme.email=admin@yourdomain.com"
-      - "--certificatesresolvers.le-resolver.acme.storage=/letsencrypt/acme.json"
-    ports:
-      - "80:80"
-      - "443:443"
-      #- "8080:8080"
-    volumes:
-      - "./letsencrypt:/letsencrypt"
-      - "/var/run/docker.sock:/var/run/docker.sock:ro"
-
 volumes:
   postgres-data:
   staticfiles-data:
   media-data:
   redis-data:
+
+networks:
+  traefik-public:
+    external: true
