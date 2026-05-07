@@ -1,0 +1,123 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [master]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'success'
+    environment: production
+
+    steps:
+      - name: Create .env
+        run: |
+          {
+            echo "DJANGO_ENV=production"
+            echo "MY_DOMAIN=${{ vars.MY_DOMAIN }}"
+            echo "FRONTEND_BASE_URL=https://${{ vars.MY_DOMAIN }}"
+            echo "CACHE_URL=redis://redis:6379/0"
+            echo "CELERY_BROKER_URL=redis://redis:6379/0"
+            echo "POSTGRES_USER=${{ secrets.POSTGRES_USER }}"
+            echo "POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}"
+            echo "POSTGRES_DB=${{ secrets.POSTGRES_DB }}"
+            echo "POSTGRES_HOST=postgres"
+            echo "POSTGRES_PORT=5432"
+            echo "DJANGO_SECRET_KEY=${{ secrets.DJANGO_SECRET_KEY }}"
+            echo "GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}"
+            echo "GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET }}"
+            echo "GOOGLE_ANALYTICS_ID=${{ vars.GOOGLE_ANALYTICS_ID }}"
+            echo "STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}"
+            echo "STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET }}"
+            echo "ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY }}"
+            echo "POSTHOG_API_KEY=${{ secrets.POSTHOG_API_KEY }}"
+            echo "AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}"
+            echo "AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+            echo "AWS_STORAGE_BUCKET_NAME=${{ secrets.AWS_STORAGE_BUCKET_NAME }}"
+            echo "AWS_S3_ENDPOINT_URL=${{ secrets.AWS_S3_ENDPOINT_URL }}"
+            echo "AWS_S3_CUSTOM_DOMAIN=${{ secrets.AWS_S3_CUSTOM_DOMAIN }}"
+            echo "SENTRY_DSN=${{ secrets.SENTRY_DSN }}"
+          } > .env
+
+      - name: Create frontend .env
+        run: |
+          mkdir -p frontend
+          {
+            echo "VITE_STRIPE_PUBLISHABLE_KEY=${{ vars.VITE_STRIPE_PUBLISHABLE_KEY }}"
+            echo "VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}"
+            echo "VITE_POSTHOG_API_KEY=${{ vars.VITE_POSTHOG_API_KEY }}"
+            echo "VITE_BASE_URL=/static/dist/"
+          } > frontend/.env
+
+      - name: Copy configs to server
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: ".env,frontend/.env"
+          target: "~/${{ github.event.repository.name }}/"
+          overwrite: true
+
+      - name: Deploy
+        uses: appleboy/ssh-action@v1.2.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          envs: GITHUB_TOKEN,GITHUB_ACTOR,GITHUB_REPOSITORY,REPO_NAME
+          script: |
+            set -euo pipefail
+            APP_DIR="$HOME/$REPO_NAME"
+            REPO_URL="https://$GITHUB_ACTOR:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+
+            # First-time clone
+            if [ ! -d "$APP_DIR/.git" ]; then
+              git clone "$REPO_URL" "$APP_DIR"
+              git -C "$APP_DIR" remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+            fi
+
+            cd "$APP_DIR"
+            git fetch "$REPO_URL" master
+            git reset --hard FETCH_HEAD
+
+            # Install systemd service (idempotent — runs once on first deploy)
+            if [ ! -f /etc/systemd/system/$REPO_NAME.service ]; then
+              sudo tee /etc/systemd/system/$REPO_NAME.service <<SERVICE
+            [Unit]
+            Description=$REPO_NAME
+            After=docker.service network-online.target
+            Requires=docker.service
+
+            [Service]
+            Type=oneshot
+            RemainAfterExit=yes
+            WorkingDirectory=$APP_DIR
+            ExecStart=/usr/bin/docker compose up -d
+            ExecStop=/usr/bin/docker compose down
+            TimeoutStartSec=300
+
+            [Install]
+            WantedBy=multi-user.target
+            SERVICE
+              sudo systemctl daemon-reload
+              sudo systemctl enable $REPO_NAME.service
+            fi
+
+            # Build new image (layer cache — only changed layers rebuild)
+            docker compose build backend
+
+            # Start infra if not running, then recreate only app containers
+            docker compose up -d postgres redis reverse-proxy
+            docker compose up -d --force-recreate backend celery
+
+            # Remove dangling images from previous builds
+            docker image prune -f
