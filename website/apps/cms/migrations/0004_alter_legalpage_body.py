@@ -7,7 +7,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('cms', '0003_create_legal_pages'),
+        ('cms', '0001_initial'),
     ]
 
     operations = [
