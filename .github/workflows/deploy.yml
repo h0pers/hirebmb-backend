@@ -136,7 +136,7 @@ jobs:
             echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
             docker compose pull backend
-            docker compose up -d postgres redis reverse-proxy
+            docker compose up -d postgres redis
             docker compose up -d --force-recreate backend celery
 
             docker image prune -f
