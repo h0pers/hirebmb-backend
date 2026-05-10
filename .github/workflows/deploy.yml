@@ -137,6 +137,7 @@ jobs:
 
             docker compose pull backend
             docker compose up -d postgres redis
+            docker compose run --rm backend python manage.py migrate --noinput
             docker compose up -d --force-recreate backend celery
 
             docker image prune -f
