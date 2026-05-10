@@ -105,6 +105,11 @@ jobs:
             echo "AWS_S3_ENDPOINT_URL=${{ secrets.AWS_S3_ENDPOINT_URL }}"
             echo "AWS_S3_CUSTOM_DOMAIN=${{ secrets.AWS_S3_CUSTOM_DOMAIN }}"
             echo "SENTRY_DSN=${{ secrets.SENTRY_DSN }}"
+            echo "POSTMARK_SERVER_TOKEN=${{ secrets.POSTMARK_SERVER_TOKEN }}"
+            echo "DJANGO_SERVER_EMAIL=${{ secrets.DJANGO_SERVER_EMAIL }}"
+            if [ -n "${{ secrets.DJANGO_DEFAULT_FROM_EMAIL }}" ]; then
+              echo "DJANGO_DEFAULT_FROM_EMAIL=${{ secrets.DJANGO_DEFAULT_FROM_EMAIL }}"
+            fi
           } > .env
 
       - name: Copy configs to server
