@@ -59,7 +59,7 @@ COPY docker-cmd.sh /
 COPY celery.sh /
 COPY $PROJECT_NAME $DJANGO_BASE_DIR
 
-RUN chmod +x /docker-entrypoint.sh /docker-cmd.sh && \
+RUN chmod +x /docker-entrypoint.sh /docker-cmd.sh /celery.sh && \
     mkdir -p $DJANGO_STATIC_ROOT $DJANGO_MEDIA_ROOT && \
     chown -R $USER:$USER $DJANGO_BASE_DIR $DJANGO_STATIC_ROOT $DJANGO_MEDIA_ROOT
 
