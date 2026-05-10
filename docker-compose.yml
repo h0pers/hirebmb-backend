@@ -25,6 +25,8 @@ services:
       - "media-data:/var/www/media"
     depends_on:
       - postgres
+      - redis
+      - celery
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.rule=Host(`${MY_DOMAIN}`)"
