@@ -79,13 +79,14 @@ jobs:
             APP_DIR="$HOME/$REPO_NAME"
             REPO_URL="https://$GITHUB_ACTOR:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY.git"
 
-            # First-time clone
-            if [ ! -d "$APP_DIR/.git" ]; then
-              git clone "$REPO_URL" "$APP_DIR"
-              git -C "$APP_DIR" remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+            mkdir -p "$APP_DIR"
+            cd "$APP_DIR"
+
+            if [ ! -d ".git" ]; then
+              git init
+              git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
             fi
 
-            cd "$APP_DIR"
             git fetch "$REPO_URL" master
             git reset --hard FETCH_HEAD
 
