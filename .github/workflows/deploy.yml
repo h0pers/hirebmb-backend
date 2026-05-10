@@ -62,8 +62,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           image-names: hirebmb
           cut-off: 1s
-          keep-n-most-recent: 1
-          tag-selection: both
+          tag-selection: untagged
 
   deploy:
     runs-on: ubuntu-latest
