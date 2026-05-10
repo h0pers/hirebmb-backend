@@ -1,5 +1,5 @@
 {% extends "cms/base.html" %}
-{% load static %}
+{% load static wagtailimages_tags %}
 
 {% block body %}
 
@@ -23,7 +23,7 @@
       playsinline
       class="absolute inset-0 w-full h-full object-cover scale-105"
     >
-      <source src="{% static 'videos/hero.mp4' %}" type="video/mp4">
+      {% if page.hero_video %}<source src="{{ page.hero_video.url }}">{% endif %}
     </video>
 
     <!-- Dark overlay -->
@@ -475,14 +475,15 @@
 
           <!-- Video -->
           <div class="relative bg-black aspect-video group">
+            {% if page.demo_video_poster %}{% image page.demo_video_poster original as poster_img %}{% endif %}
             <video
               id="demo-video"
               class="w-full h-full object-cover"
               preload="none"
-              poster=""
+              {% if page.demo_video_poster %}poster="{{ poster_img.url }}"{% endif %}
               controls
             >
-              <source src="{% static 'videos/hero.mp4' %}" type="video/mp4">
+              {% if page.demo_video %}<source src="{{ page.demo_video.url }}">{% endif %}
               Your browser does not support video playback.
             </video>
 
@@ -503,7 +504,7 @@
 
         <!-- Below video - small reassurance -->
         <p class="text-center text-xs text-muted-foreground mt-5">
-          1:02 min &middot; No signup required to watch
+          No signup required to watch
         </p>
 
       </div>
