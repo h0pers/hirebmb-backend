@@ -54,6 +54,17 @@ LOGGING["loggers"]["django.request"] = {
 
 DJANGO_VITE["default"]["dev_mode"] = False
 
+INSTALLED_APPS = [*INSTALLED_APPS, "anymail"]
+
+EMAIL_BACKEND = "anymail.backends.postmark.EmailBackend"
+
+SERVER_EMAIL = env.str("DJANGO_SERVER_EMAIL")
+DEFAULT_FROM_EMAIL = env.str("DJANGO_DEFAULT_FROM_EMAIL", default=SERVER_EMAIL)
+
+ANYMAIL = {
+    "POSTMARK_SERVER_TOKEN": env.str("POSTMARK_SERVER_TOKEN"),
+}
+
 STORAGES = {
     "default": {
         "BACKEND": "apps.core.storage.MediaStorage",
