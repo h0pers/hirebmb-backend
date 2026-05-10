@@ -41,10 +41,8 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/track-your-career-backend
-          tags: |
-            type=raw,value=latest
-            type=sha
+          images: ghcr.io/${{ github.repository_owner }}/hirebmb
+          tags: type=raw,value=latest
 
       - name: Build and push
         uses: docker/build-push-action@v6
@@ -54,8 +52,18 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/track-your-career-backend:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/track-your-career-backend:buildcache,mode=max
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/hirebmb:buildcache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/hirebmb:buildcache,mode=max
+
+      - name: Cleanup old images
+        uses: snok/container-retention-policy@v3.0.0
+        with:
+          account: user
+          token: ${{ secrets.GITHUB_TOKEN }}
+          image-names: hirebmb
+          cut-off: 1s
+          keep-n-most-recent: 1
+          tag-selection: both
 
   deploy:
     runs-on: ubuntu-latest
