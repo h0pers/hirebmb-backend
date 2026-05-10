@@ -13,8 +13,7 @@ services:
       - redis-data:/data
 
   backend:
-    build: .
-    image: backend
+    image: ghcr.io/h0pers/track-your-career-backend:latest
     env_file: .env
     environment:
       - "DJANGO_ENV=production"
@@ -36,7 +35,7 @@ services:
       - traefik-public
 
   celery:
-    image: backend
+    image: ghcr.io/h0pers/track-your-career-backend:latest
     env_file: .env
     environment:
       - "DJANGO_ENV=production"
