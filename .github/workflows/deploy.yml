@@ -24,7 +24,7 @@ jobs:
             echo "VITE_STRIPE_PUBLISHABLE_KEY=${{ vars.VITE_STRIPE_PUBLISHABLE_KEY }}"
             echo "VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}"
             echo "VITE_POSTHOG_API_KEY=${{ vars.VITE_POSTHOG_API_KEY }}"
-            echo "VITE_BASE_URL=/static/dist/"
+            echo "VITE_BASE_URL=${{ vars.VITE_BASE_URL }}"
           } > frontend/.env
 
       - name: Set up Docker Buildx
