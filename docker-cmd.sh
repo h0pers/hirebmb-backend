@@ -15,7 +15,7 @@ else
   exec su-exec "$USER" gunicorn "website.asgi:application" \
     --worker-class uvicorn_worker.UvicornWorker \
     --bind "0.0.0.0:$GUNICORN_PORT" \
-    --workers "$GUNICORN_WORKERS" \
-    --timeout "$GUNICORN_TIMEOUT" \
+    --workers "${GUNICORN_WORKERS:-2}" \
+    --timeout "${GUNICORN_TIMEOUT:-60}" \
     --log-level "$GUNICORN_LOG_LEVEL"
 fi

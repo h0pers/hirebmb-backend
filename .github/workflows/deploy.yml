@@ -110,6 +110,15 @@ jobs:
             if [ -n "${{ secrets.DJANGO_DEFAULT_FROM_EMAIL }}" ]; then
               echo "DJANGO_DEFAULT_FROM_EMAIL=${{ secrets.DJANGO_DEFAULT_FROM_EMAIL }}"
             fi
+            if [ -n "${{ secrets.DJANGO_SUPERUSER_USERNAME }}" ]; then
+              echo "DJANGO_SUPERUSER_USERNAME=${{ secrets.DJANGO_SUPERUSER_USERNAME }}"
+            fi
+            if [ -n "${{ secrets.DJANGO_SUPERUSER_PASSWORD }}" ]; then
+              echo "DJANGO_SUPERUSER_PASSWORD=${{ secrets.DJANGO_SUPERUSER_PASSWORD }}"
+            fi
+            if [ -n "${{ secrets.DJANGO_SUPERUSER_EMAIL }}" ]; then
+              echo "DJANGO_SUPERUSER_EMAIL=${{ secrets.DJANGO_SUPERUSER_EMAIL }}"
+            fi
           } > .env
 
       - name: Copy configs to server

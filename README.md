@@ -32,3 +32,17 @@ sudo systemctl enable $REPO_NAME.service
 ```
 
 After this, all subsequent deploys are handled automatically by the GitHub Actions workflow on every push to `master`.
+
+## Per-Server Runtime Configuration
+
+`GUNICORN_WORKERS` and `GUNICORN_TIMEOUT` are not deployed by CI — they are server-specific (depends on CPU/memory). Configure them once by creating `docker-compose.override.yml` on the server. Docker Compose merges it automatically and CI never overwrites it.
+
+```yaml
+services:
+  backend:
+    environment:
+      - "GUNICORN_WORKERS=4"
+      - "GUNICORN_TIMEOUT=60"
+```
+
+Adjust `GUNICORN_WORKERS` to `(2 * CPU cores) + 1`. If the file is absent, defaults (`2` workers, `60`s timeout) apply.
