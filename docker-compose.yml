@@ -42,6 +42,8 @@ services:
       - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.server.port=8000"
       - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.healthcheck.path=/api/health/"
       - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.healthcheck.interval=10s"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.healthcheck.hostname=${MY_DOMAIN}"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.healthcheck.headers.X-Forwarded-Proto=https"
     networks:
       - default
       - traefik-public
