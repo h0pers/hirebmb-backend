@@ -153,6 +153,11 @@ jobs:
             docker compose pull backend
             docker compose up -d postgres redis
             docker compose run --rm backend python manage.py migrate --noinput
-            docker compose up -d --force-recreate backend celery
+
+            # Zero-downtime swap: start new healthy backend alongside old, drain, remove old
+            docker rollout backend
+
+            # Celery has no inbound traffic; recreate is fine
+            docker compose up -d --force-recreate celery
 
             docker image prune -f
