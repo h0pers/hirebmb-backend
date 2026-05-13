@@ -155,7 +155,7 @@ jobs:
             docker compose run --rm backend python manage.py migrate --noinput
 
             # Zero-downtime swap: start new healthy backend alongside old, drain, remove old
-            docker rollout backend
+            docker rollout backend --wait 120
 
             # Celery has no inbound traffic; recreate is fine
             docker compose up -d --force-recreate celery
