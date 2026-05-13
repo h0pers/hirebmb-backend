@@ -6,7 +6,7 @@ from website.settings import env
 
 # Django Rest Framework configuration
 REST_FRAMEWORK = {
-    "DEFAULT_PAGINATION_CLASS": "apps.core.api.v1.pagination.StandardPagination",
+    "DEFAULT_PAGINATION_CLASS": "apps.core.api.pagination.StandardPagination",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "auth_kit.authentication.JWTCookieAuthentication",
