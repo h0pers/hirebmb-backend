@@ -29,13 +29,28 @@ onMounted(() => {
 })
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-function formatAmount(unitAmount, currency) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency ?? 'usd',
+// Mirrors backend MONEY_FORMAT = "#,##0.##¤" — grouped thousands, trim trailing
+// zeros up to 2 decimals, currency symbol after the amount.
+function formatAmount(amount, currency) {
+  const code = (currency ?? 'USD').toUpperCase()
+  const number = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
-  }).format(unitAmount / 100)
+  }).format(Number(amount ?? 0))
+  const symbol =
+    new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: code,
+      currencyDisplay: 'narrowSymbol',
+    })
+      .formatToParts(0)
+      .find((p) => p.type === 'currency')?.value ?? code
+  return `${number}${symbol}`
+}
+
+// Preview endpoint returns minor units (cents).
+function formatCents(cents, currency) {
+  return formatAmount(Number(cents ?? 0) / 100, currency)
 }
 
 function formatInterval(interval, intervalCount) {
@@ -89,7 +104,7 @@ const pricingProducts = computed(() =>
     const monthly = prices.find((p) => p.recurring_interval === 'month') ?? prices[0]
     const annual = prices.find((p) => p.recurring_interval === 'year') ?? null
     const display = billingAnnual.value && annual ? annual : monthly
-    const annualPerMonth = annual ? annual.unit_amount / 12 : null
+    const annualPerMonth = annual ? Number(annual.amount) / 12 : null
 
     return {
       ...product,
@@ -127,7 +142,9 @@ function getSavingsPercent(product) {
   const monthly = product.prices.find((p) => p.recurring_interval === 'month')
   const annual = product.prices.find((p) => p.recurring_interval === 'year')
   if (!monthly || !annual) return 0
-  return Math.round(((monthly.unit_amount - annual.unit_amount / 12) / monthly.unit_amount) * 100)
+  const monthlyAmount = Number(monthly.amount)
+  const annualPerMonth = Number(annual.amount) / 12
+  return Math.round(((monthlyAmount - annualPerMonth) / monthlyAmount) * 100)
 }
 
 function getSelectedProductName() {
@@ -307,15 +324,16 @@ async function confirmSwitch() {
                           <span class="text-3xl font-bold tracking-tight">
                             {{
                               billingAnnual && product.annualPerMonth
-                                ? formatAmount(product.annualPerMonth, product.display.currency)
-                                : formatAmount(product.display.unit_amount, product.display.currency)
+                                ? formatAmount(product.annualPerMonth, product.display.amount_currency)
+                                : formatAmount(product.display.amount, product.display.amount_currency)
                             }}
                           </span>
                           <span class="text-sm text-muted-foreground">/ month</span>
                         </div>
                         <p class="text-xs text-muted-foreground mt-1">
                           <template v-if="billingAnnual && product.annual">
-                            Billed {{ formatAmount(product.annual.unit_amount, product.annual.currency) }} annually
+                            Billed
+                            {{ formatAmount(product.annual.amount, product.annual.amount_currency) }} annually
                           </template>
                           <template v-else>Billed monthly &middot; Cancel anytime</template>
                         </p>
@@ -407,7 +425,7 @@ async function confirmSwitch() {
                         <p class="text-2xl font-bold tracking-tight">{{ sub.product?.name ?? 'Plan' }}</p>
                         <p class="text-sm text-muted-foreground">
                           <span class="text-foreground font-semibold text-lg">
-                            {{ sub.price ? formatAmount(sub.price.unit_amount, sub.price.currency) : '' }}
+                            {{ sub.price ? formatAmount(sub.price.amount, sub.price.amount_currency) : '' }}
                           </span>
                           {{
                             sub.price
@@ -605,7 +623,10 @@ async function confirmSwitch() {
                           <div class="flex items-baseline gap-1.5">
                             <span class="text-3xl font-bold tracking-tight">
                               {{
-                                formatAmount(getDisplayPrice(product).unit_amount, getDisplayPrice(product).currency)
+                                formatAmount(
+                                  getDisplayPrice(product).amount,
+                                  getDisplayPrice(product).amount_currency,
+                                )
                               }}
                             </span>
                             <span class="text-sm text-muted-foreground">
@@ -621,8 +642,8 @@ async function confirmSwitch() {
                             ≈
                             {{
                               formatAmount(
-                                getDisplayPrice(product).unit_amount / 12,
-                                getDisplayPrice(product).currency,
+                                Number(getDisplayPrice(product).amount) / 12,
+                                getDisplayPrice(product).amount_currency,
                               )
                             }}/mo &middot; Save {{ getSavingsPercent(product) }}%
                           </p>
@@ -693,7 +714,7 @@ async function confirmSwitch() {
                         <div>
                           <p class="text-sm font-semibold">Switch to {{ getSelectedProductName() }}</p>
                           <p class="text-xs text-muted-foreground mt-0.5">
-                            {{ formatAmount(selectedPrice.unit_amount, selectedPrice.currency) }}
+                            {{ formatAmount(selectedPrice.amount, selectedPrice.amount_currency) }}
                             {{
                               formatInterval(selectedPrice.recurring_interval, selectedPrice.recurring_interval_count)
                             }}
@@ -723,11 +744,11 @@ async function confirmSwitch() {
                               class="flex justify-between text-muted-foreground"
                             >
                               <span class="text-xs">{{ line.description }}</span>
-                              <span class="text-xs font-mono">{{ formatAmount(line.amount, preview.currency) }}</span>
+                              <span class="text-xs font-mono">{{ formatCents(line.amount, preview.currency) }}</span>
                             </div>
                             <div class="border-t border-border mt-1 pt-2 flex justify-between font-semibold">
                               <span>Due now</span>
-                              <span>{{ formatAmount(preview.amount_due, preview.currency) }}</span>
+                              <span>{{ formatCents(preview.amount_due, preview.currency) }}</span>
                             </div>
                           </div>
 

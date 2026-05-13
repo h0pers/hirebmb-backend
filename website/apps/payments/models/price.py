@@ -2,6 +2,7 @@ from django.contrib.auth.models import Group
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+from djmoney.models.fields import MoneyField
 
 from apps.core.models import TimestampModel
 
@@ -32,13 +33,11 @@ class Price(TimestampModel):
     )
     nickname = models.CharField(max_length=150, blank=True)
 
-    currency = models.CharField(
-        max_length=10,
-        default="usd",
-        help_text=_("ISO 4217 currency code"),
-    )
-    unit_amount = models.BigIntegerField(
-        help_text=_("Amount in the smallest currency unit"),
+    amount = MoneyField(
+        max_digits=12,
+        decimal_places=2,
+        default_currency="USD",
+        help_text=_("Price amount and currency"),
     )
 
     recurring_interval = models.CharField(
