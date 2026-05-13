@@ -42,6 +42,7 @@ dependencies = [
     "wagtail>=7.3.1",
     "django-storages[s3]>=1.14.6",
     "django-anymail[postmark]>=15.0",
+    "django-money>=3.6.0",
 ]
 
 [tool.ruff]

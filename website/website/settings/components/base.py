@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "ordered_model",
     "django_vite",
+    "djmoney",
 ]
 
 MIDDLEWARE = [
@@ -159,3 +160,6 @@ WAGTAILADMIN_BASE_URL = FRONTEND_BASE_URL
 WAGTAIL_USER_CREATION_FORM = "apps.authentication.wagtail_forms.WagtailUserCreationForm"
 WAGTAIL_USER_EDIT_FORM = "apps.authentication.wagtail_forms.WagtailUserEditForm"
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 10_000
+
+# https://docs.djangoproject.com/en/5.2/ref/settings/#serialization-modules
+SERIALIZATION_MODULES = {"json": "djmoney.serializers"}

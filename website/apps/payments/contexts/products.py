@@ -1,7 +1,9 @@
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.utils.translation import gettext_lazy as _
+from djmoney.money import Money
 
 from apps.payments.models import Product
-from apps.payments.utils import cents_to_display
 
 
 def active_products(request) -> dict:
@@ -26,7 +28,7 @@ def active_products(request) -> dict:
                 "features": features,
                 "monthly": {
                     "price_id": monthly.stripe_price_id,
-                    "amount": cents_to_display(monthly.unit_amount),
+                    "amount": monthly.amount,
                     "billed_label": _("billed monthly"),
                     "trial_period_days": monthly.trial_period_days,
                 }
@@ -34,11 +36,14 @@ def active_products(request) -> dict:
                 else None,
                 "annual": {
                     "price_id": annual.stripe_price_id,
-                    "amount_per_month": cents_to_display(
-                        round(annual.unit_amount / 12)
+                    "amount_per_month": Money(
+                        (annual.amount.amount / 12).quantize(
+                            Decimal("0.01"), rounding=ROUND_HALF_UP
+                        ),
+                        annual.amount.currency,
                     ),
-                    "billed_label": _("billed $%(amount)s/yr")
-                    % {"amount": cents_to_display(annual.unit_amount)},
+                    "billed_label": _("billed %(amount)s/yr")
+                    % {"amount": annual.amount},
                     "trial_period_days": annual.trial_period_days,
                 }
                 if annual

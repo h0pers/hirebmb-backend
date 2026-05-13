@@ -581,7 +581,7 @@
           <!-- Free plan -->
           <div class="bg-card border border-border rounded-xl p-7 flex flex-col">
             <div class="text-sm font-medium text-muted-foreground mb-4">Free</div>
-            <div class="text-4xl font-bold mb-1">$0</div>
+            <div class="text-4xl font-bold mb-1">0$</div>
             <div class="text-sm text-muted-foreground mb-8">forever</div>
             <ul class="space-y-3 text-sm mb-8 flex-1" role="list">
               <li class="flex items-center gap-3">
@@ -626,12 +626,12 @@
             <div class="flex items-baseline gap-1 mb-1">
               <span class="text-4xl font-bold">
                 {% if product.monthly and product.annual %}
-                  <span class="monthly-content">${{ product.monthly.amount }}</span>
-                  <span class="annual-content">${{ product.annual.amount_per_month }}</span>
+                  <span class="monthly-content">{{ product.monthly.amount }}</span>
+                  <span class="annual-content">{{ product.annual.amount_per_month }}</span>
                 {% elif product.monthly %}
-                  ${{ product.monthly.amount }}
+                  {{ product.monthly.amount }}
                 {% elif product.annual %}
-                  ${{ product.annual.amount_per_month }}
+                  {{ product.annual.amount_per_month }}
                 {% endif %}
               </span>
               <span class="text-muted-foreground text-sm">/month</span>
