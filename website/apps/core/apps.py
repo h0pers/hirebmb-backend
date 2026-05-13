@@ -8,9 +8,16 @@ class CoreConfig(AppConfig):
     name = "apps.core"
 
     def ready(self):
+        from apps.core.tracking import register_provider
+        from apps.core.tracking.providers import LoopsProvider, PostHogProvider
+
         if settings.POSTHOG_API_KEY:
             posthog.api_key = settings.POSTHOG_API_KEY
             posthog.host = settings.POSTHOG_HOST
+            register_provider(PostHogProvider())
         else:
             posthog.api_key = "disabled"
             posthog.disabled = True
+
+        if settings.LOOPS_API_KEY:
+            register_provider(LoopsProvider())

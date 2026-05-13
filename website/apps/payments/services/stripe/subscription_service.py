@@ -1,6 +1,5 @@
 from datetime import UTC, datetime
 
-import posthog
 import stripe
 from django.contrib.auth.models import Group
 from django.db import transaction
@@ -8,9 +7,29 @@ from django.db.models import Q
 from stripe import Invoice as StripeInvoice
 from stripe import Subscription as StripeSubscription
 
+from apps.core.tracking import EventName, TrackingData, TrackingService
 from apps.payments.exceptions import SubscriptionError
 from apps.payments.models import Price, StripeCustomer, Subscription, SubscriptionItem
 from apps.payments.services.stripe.customer_service import StripeCustomerService
+
+
+class SubscriptionTrackingData(TrackingData):
+    subscription_name: str
+    subscription_status: str
+    subscription_price_label: str
+    subscription_period_end: datetime | None
+
+    @classmethod
+    def from_subscription(
+        cls, subscription: "Subscription"
+    ) -> "SubscriptionTrackingData":
+        item = subscription.items.select_related("price__product").first()
+        return cls(
+            subscription_name=str(item.price.product),
+            subscription_status=subscription.get_status_display(),
+            subscription_price_label=str(item.price.amount),
+            subscription_period_end=subscription.current_period_end,
+        )
 
 
 class StripeSubscriptionService:
@@ -26,12 +45,18 @@ class StripeSubscriptionService:
         cls.sync_subscription(subscription, stripe_subscription)
         if stripe_subscription.status == "trialing":
             StripeCustomerService.mark_trial_used(subscription.customer.user)
-        posthog.capture(
-            "subscription_started",
-            distinct_id=str(subscription.customer.user.pk),
-            properties={
-                "status": stripe_subscription.status,
-            },
+        user = subscription.customer.user
+        tracking = SubscriptionTrackingData.from_subscription(subscription)
+        TrackingService.track(
+            name=EventName.SUBSCRIPTION_STARTED,
+            user_id=str(user.pk),
+            email=user.email,
+            properties=tracking,
+        )
+        TrackingService.identify(
+            user_id=str(user.pk),
+            email=user.email,
+            traits=tracking,
         )
         return subscription
 
@@ -42,8 +67,18 @@ class StripeSubscriptionService:
             cancel_at_period_end=True,
         )
         cls.sync_subscription(subscription, stripe_subscription)
-        posthog.capture(
-            "subscription_cancelled", distinct_id=str(subscription.customer.user.pk)
+        user = subscription.customer.user
+        tracking = SubscriptionTrackingData.from_subscription(subscription)
+        TrackingService.track(
+            name=EventName.SUBSCRIPTION_CANCELLED,
+            user_id=str(user.pk),
+            email=user.email,
+            properties=tracking,
+        )
+        TrackingService.identify(
+            user_id=str(user.pk),
+            email=user.email,
+            traits=tracking,
         )
 
     @classmethod
@@ -68,12 +103,18 @@ class StripeSubscriptionService:
             payment_behavior="pending_if_incomplete",
         )
         cls.sync_subscription(subscription, stripe_subscription)
-        posthog.capture(
-            "subscription_switched",
-            distinct_id=str(subscription.customer.user.pk),
-            properties={
-                "new_price_id": price.stripe_price_id,
-            },
+        user = subscription.customer.user
+        tracking = SubscriptionTrackingData.from_subscription(subscription)
+        TrackingService.track(
+            name=EventName.SUBSCRIPTION_SWITCHED,
+            user_id=str(user.pk),
+            email=user.email,
+            properties={"new_price_id": price.stripe_price_id},
+        )
+        TrackingService.identify(
+            user_id=str(user.pk),
+            email=user.email,
+            traits=tracking,
         )
         invoice = stripe_subscription.latest_invoice
         confirmation_secret = invoice.confirmation_secret
@@ -110,6 +151,19 @@ class StripeSubscriptionService:
             cancel_at_period_end=False,
         )
         cls.sync_subscription(subscription, stripe_subscription)
+        user = subscription.customer.user
+        tracking = SubscriptionTrackingData.from_subscription(subscription)
+        TrackingService.track(
+            name=EventName.SUBSCRIPTION_RENEWED,
+            user_id=str(user.pk),
+            email=user.email,
+            properties=tracking,
+        )
+        TrackingService.identify(
+            user_id=str(user.pk),
+            email=user.email,
+            traits=tracking,
+        )
 
     @classmethod
     @transaction.atomic
