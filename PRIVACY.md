@@ -82,7 +82,6 @@ We use the following processors. Each acts under a data processing agreement wit
 - **Stripe** - payment processing and subscription billing. Receives your email, billing address, payment method, subscription history, and IP address at checkout. Based in Ireland and the USA.
 - **Postmark** (ActiveCampaign) - transactional email delivery for verification, receipts, password resets, and security alerts. Receives your email, name, and the message content. Based in the USA.
 - **PostHog** - product analytics, session events, and feature usage. Receives a pseudonymous user ID, event data, truncated IP address, and device/browser information. Hosted in the EU (Frankfurt).
-- **Google Analytics** (Google Ireland Ltd.) - aggregated website analytics. Receives an anonymized IP where possible, device information, and page views. Based in the EU and USA.
 - **Google** (Sign in with Google) - OAuth authentication. Receives your email, Google ID, profile name, and avatar URL when you choose to sign in with Google. Based in the EU and USA.
 - **Loops** - marketing and lifecycle email, only with your consent. Receives your email, name, and lifecycle events. Based in the USA.
 - **Sentry** - error monitoring and crash reporting. Receives stack traces, user ID, browser/OS information, and breadcrumb data. Hosted in the EU.
@@ -111,7 +110,7 @@ We retain personal data for as long as needed for the purpose it was collected a
 - **Content you submit** (achievements, files, links, notes) - while your account is active, then deleted within 30 days of account deletion.
 - **Billing records, invoices, and tax records** - 6 years after the transaction, as required by Irish tax law.
 - **Email logs** (Postmark) - up to 45 days.
-- **Analytics events** (PostHog, Google Analytics) - up to 12 months in identifiable form.
+- **Analytics events** (PostHog) - up to 12 months in identifiable form.
 - **Error reports** (Sentry) - up to 90 days.
 - **Support emails** - up to 3 years from the last reply.
 - **Backups** - rolling backups overwritten within 35 days.
@@ -123,7 +122,7 @@ After these periods we delete or irreversibly anonymize the data.
 We use:
 
 - **Strictly necessary cookies** for authentication, security (CSRF), and load balancing. These cannot be disabled.
-- **Analytics cookies / local storage** (PostHog, Google Analytics) only after you accept them through our cookie banner where consent is legally required.
+- **Analytics cookies / local storage** (PostHog) only after you accept them through our cookie banner where consent is legally required.
 - **Stripe** sets cookies on its checkout pages for fraud prevention.
 
 You can change your cookie preferences at any time via the cookie settings link in the site footer, and you can clear cookies in your browser settings.
