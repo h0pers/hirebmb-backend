@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "storages",
     "adrf",
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "django_filters",
     "allauth",  # Required for social auth
     "allauth.account",  # Required for social auth

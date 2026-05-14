@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/app/stores/auth'
+import { setAuthFailureHandler } from '@/app/lib/api'
 
 const routes = [
   {
@@ -94,6 +95,14 @@ router.beforeEach(async (to) => {
   if (to.meta.guestOnly && auth.isAuthenticated) {
     return { path: '/' }
   }
+})
+
+// Refresh-token failure: clear user + bounce to login (ignored if anonymous)
+setAuthFailureHandler(() => {
+  const auth = useAuthStore()
+  if (!auth.user) return
+  auth.clearUser()
+  router.push({ path: '/login', query: { next: router.currentRoute.value.fullPath } })
 })
 
 export default router
