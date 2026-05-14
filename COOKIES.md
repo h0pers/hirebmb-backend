@@ -52,7 +52,6 @@ Legal basis: necessary for the performance of a contract and for our legitimate 
 These cookies and similar technologies help us understand how the Service is used so we can improve it. They are set only after you accept analytics in our cookie banner.
 
 - **PostHog** (EU host, https://eu.i.posthog.com) - product analytics, event tracking, and feature usage. Sets a `ph_*` cookie or local storage entry containing a pseudonymous user ID. Default retention up to 12 months.
-- **Google Analytics** (provided by Google Ireland Ltd.) - aggregated website analytics. Sets `_ga` and related cookies. IP is anonymized where possible. Default retention up to 14 months.
 
 Legal basis: your consent. You can withdraw it at any time.
 
@@ -73,7 +72,7 @@ Legal basis: your consent.
 Some cookies are set by third parties when you use the Service. Each third party is responsible for its own use of cookies under its own privacy policy:
 
 - Stripe - https://stripe.com/privacy
-- Google (Analytics, OAuth) - https://policies.google.com/privacy
+- Google (OAuth) - https://policies.google.com/privacy
 - PostHog - https://posthog.com/privacy
 - Sentry - https://sentry.io/privacy/
 - Loops - https://loops.so/privacy
@@ -100,10 +99,6 @@ Blocking strictly necessary cookies may break parts of the Service, including si
 We honor the **Global Privacy Control (GPC)** signal where it applies. When we detect a GPC signal from your browser, we treat it as an opt-out of analytics and any "sale" or "sharing" under US state laws.
 
 We do not currently react to legacy "Do Not Track" headers, because there is no agreed standard for them.
-
-### 6.4 Opt out of specific tools
-
-- Google Analytics opt-out browser add-on: https://tools.google.com/dlpage/gaoptout
 
 ## 7. Changes to this policy
 
