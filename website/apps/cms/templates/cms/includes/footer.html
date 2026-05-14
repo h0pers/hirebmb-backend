@@ -50,7 +50,7 @@
     </div>
 
     <div class="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
-      <p>&copy; 2026 hirebmb. All rights reserved.</p>
+      <p>&copy; {% now "Y" %} hirebmb. All rights reserved.</p>
       <nav class="flex flex-wrap justify-center items-center gap-4" aria-label="Legal links">
         <a href="{% slugurl 'terms-and-conditions' %}" class="hover:text-foreground transition-colors">Terms &amp; Conditions</a>
         <a href="{% slugurl 'privacy-policy' %}" class="hover:text-foreground transition-colors">Privacy Policy</a>
