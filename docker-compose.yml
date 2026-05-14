@@ -44,6 +44,13 @@ services:
       - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.healthcheck.interval=10s"
       - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.healthcheck.hostname=${MY_DOMAIN}"
       - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.healthcheck.headers.X-Forwarded-Proto=https"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-www.rule=Host(`www.${MY_DOMAIN}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-www.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-www.tls.certresolver=le"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-www.middlewares=${COMPOSE_PROJECT_NAME}-www-redirect"
+      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME}-www-redirect.redirectregex.regex=^https?://www\\.${MY_DOMAIN}/?(.*)"
+      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME}-www-redirect.redirectregex.replacement=https://${MY_DOMAIN}/$${1}"
+      - "traefik.http.middlewares.${COMPOSE_PROJECT_NAME}-www-redirect.redirectregex.permanent=true"
     networks:
       - default
       - traefik-public
