@@ -83,24 +83,26 @@ AWS_S3_OBJECT_PARAMETERS = {"CacheControl": "max-age=86400"}
 
 STATIC_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/static/"
 
+SENTRY_DSN = env.str("SENTRY_DSN")
+LOOPS_API_KEY = env.str("LOOPS_API_KEY")
+POSTHOG_API_KEY = env.str("POSTHOG_API_KEY")
 
-if SENTRY_DSN:
-    sentry_sdk.init(
-        dsn=SENTRY_DSN,
-        environment="production",
-        integrations=[
-            DjangoIntegration(
-                middleware_spans=True,
-                cache_spans=True,
-            ),
-            RedisIntegration(),
-            CeleryIntegration(),
-            LoggingIntegration(
-                level=None,  # breadcrumbs from all log levels
-                event_level=None,  # don't auto-create Sentry events from logs
-            ),
-        ],
-        traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
-        send_default_pii=True,  # intentional: attaches user id/email to events
-        enable_logs=True,
-    )
+sentry_sdk.init(
+    dsn=SENTRY_DSN,
+    environment="production",
+    integrations=[
+        DjangoIntegration(
+            middleware_spans=True,
+            cache_spans=True,
+        ),
+        RedisIntegration(),
+        CeleryIntegration(),
+        LoggingIntegration(
+            level=None,  # breadcrumbs from all log levels
+            event_level=None,  # don't auto-create Sentry events from logs
+        ),
+    ],
+    traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
+    send_default_pii=True,  # intentional: attaches user id/email to events
+    enable_logs=True,
+)
