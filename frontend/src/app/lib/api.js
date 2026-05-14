@@ -1,8 +1,61 @@
 const BASE_URL = '/api/v1'
+const REFRESH_PATH = '/auth/token/refresh/'
+const LOGIN_PATH = '/auth/login/'
+const REFRESH_BUFFER_MS = 60_000
 
-async function request(path, options = {}) {
+let refreshPromise = null
+let refreshTimer = null
+let authFailureHandler = null
+
+export function setAuthFailureHandler(fn) {
+  authFailureHandler = fn
+}
+
+export function cancelScheduledRefresh() {
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+    refreshTimer = null
+  }
+}
+
+// Schedule silent refresh ~60s before access token expiry (or 80% of TTL for short tokens)
+export function scheduleRefresh(accessExpirationISO) {
+  cancelScheduledRefresh()
+  if (!accessExpirationISO) return
+  const ttl = new Date(accessExpirationISO).getTime() - Date.now()
+  const buffer = Math.min(REFRESH_BUFFER_MS, Math.max(ttl * 0.2, 1000))
+  const delay = Math.max(ttl - buffer, 0)
+  refreshTimer = setTimeout(() => {
+    refreshAccessToken().catch(() => authFailureHandler?.())
+  }, delay)
+}
+
+export function refreshAccessToken() {
+  if (refreshPromise) return refreshPromise
+  refreshPromise = fetch(`${BASE_URL}${REFRESH_PATH}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+  })
+    .then(async (res) => {
+      if (!res.ok) throw new Error('refresh failed')
+      const data = await res.json()
+      scheduleRefresh(data.access_expiration)
+      return data
+    })
+    .catch((e) => {
+      cancelScheduledRefresh()
+      throw e
+    })
+    .finally(() => {
+      refreshPromise = null
+    })
+  return refreshPromise
+}
+
+function doFetch(path, options) {
   const isFormData = options.body instanceof FormData
-  const response = await fetch(`${BASE_URL}${path}`, {
+  return fetch(`${BASE_URL}${path}`, {
     credentials: 'same-origin',
     headers: {
       ...(!isFormData && { 'Content-Type': 'application/json' }),
@@ -10,6 +63,19 @@ async function request(path, options = {}) {
     },
     ...options,
   })
+}
+
+async function request(path, options = {}) {
+  let response = await doFetch(path, options)
+
+  if (response.status === 401 && path !== REFRESH_PATH && path !== LOGIN_PATH) {
+    try {
+      await refreshAccessToken()
+      response = await doFetch(path, options)
+    } catch {
+      authFailureHandler?.()
+    }
+  }
 
   if (options?.rawResponse) return response
 

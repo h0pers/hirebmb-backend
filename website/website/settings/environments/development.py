@@ -3,7 +3,6 @@ Development environment settings.
 """
 
 import socket
-from datetime import timedelta
 
 from website.settings import env
 
@@ -55,8 +54,5 @@ LOGGING["loggers"]["django.request"] = {
     "level": "ERROR",
     "propagate": False,
 }
-
-SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"] = timedelta(days=365)
-SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"] = timedelta(days=365)
 
 DJANGO_VITE["default"]["dev_mode"] = True

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import posthog from 'posthog-js'
-import { api } from '@/app/lib/api'
+import { api, scheduleRefresh, cancelScheduledRefresh, refreshAccessToken } from '@/app/lib/api'
 import { redirectToGoogleConnect } from '@/app/lib/google-oauth'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -41,38 +41,60 @@ export const useAuthStore = defineStore('auth', () => {
     redirectToGoogleConnect()
   }
 
+  function identifyUser(u) {
+    user.value = u
+    posthog.identify(String(u.pk), {
+      email: u.email,
+      name: [u.first_name, u.last_name].filter(Boolean).join(' ') || undefined,
+    })
+    _fetched.value = true
+  }
+
+  let fetchUserPromise = null
   async function fetchUser() {
-    try {
-      user.value = await api.get('/auth/user/')
-      posthog.identify(String(user.value.pk), {
-        email: user.value.email,
-        name: [user.value.first_name, user.value.last_name].filter(Boolean).join(' ') || undefined,
-      })
-    } catch {
-      user.value = null
-    } finally {
-      _fetched.value = true
-    }
+    if (fetchUserPromise) return fetchUserPromise
+    fetchUserPromise = (async () => {
+      try {
+        identifyUser(await api.get('/auth/user/'))
+        // Populate silent refresh timer post-reload (access_expiration not in /auth/user/ response)
+        refreshAccessToken().catch(() => {})
+      } catch (e) {
+        // Only auth failures clear the user; transient errors (5xx/network) keep state
+        if (e?.status === 401) user.value = null
+        _fetched.value = true
+      } finally {
+        fetchUserPromise = null
+      }
+    })()
+    return fetchUserPromise
   }
 
   async function login(email, password) {
-    await api.post('/auth/login/', { email, password })
-    await fetchUser()
+    const res = await api.post('/auth/login/', { email, password })
+    identifyUser(res.user)
+    scheduleRefresh(res.access_expiration)
   }
 
   async function signup(email, password1, password2) {
     await api.post('/auth/registration/', { email, password1, password2 })
   }
 
-  async function logout() {
-    await api.post('/auth/logout/')
+  function clearUser() {
     user.value = null
     posthog.reset()
+    cancelScheduledRefresh()
+  }
+
+  async function logout() {
+    cancelScheduledRefresh()
+    await api.post('/auth/logout/')
+    clearUser()
   }
 
   async function googleCallback(code) {
-    await api.post('/auth/social/google/', { code })
-    await fetchUser()
+    const res = await api.post('/auth/social/google/', { code })
+    identifyUser(res.user)
+    scheduleRefresh(res.access_expiration)
   }
 
   async function resendVerification(email) {
@@ -121,6 +143,7 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     signup,
     logout,
+    clearUser,
     googleCallback,
     fetchSocialAccounts,
     disconnectSocialAccount,
