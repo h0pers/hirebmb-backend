@@ -3,7 +3,7 @@
 <html lang="en" class="dark scroll-smooth">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>{% block title %}{{ page.seo_title|default:page.title }}{% endblock %}</title>
   {% if page.search_description %}
   <meta name="description" content="{{ page.search_description }}">
