@@ -4,7 +4,11 @@ from typing import Any
 from django.conf import settings
 
 from apps.core.tracking.events import EventName, IdentifyEvent, TrackingEvent
-from apps.core.tracking.providers.base import BaseTrackingProvider, HttpProviderMixin
+from apps.core.tracking.providers.base import (
+    BaseTrackingProvider,
+    HttpProviderMixin,
+    ProviderName,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +22,7 @@ _LOOPS_EVENT_MAP: dict[EventName, str] = {
 
 
 class LoopsProvider(HttpProviderMixin, BaseTrackingProvider):
+    name = ProviderName.LOOPS
     _base_url = "https://app.loops.so/api/v1"
 
     def _get_headers(self) -> dict[str, str]:

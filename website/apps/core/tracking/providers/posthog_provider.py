@@ -2,10 +2,12 @@ import posthog
 
 from apps.core.tracking.events import IdentifyEvent, TrackingEvent
 from apps.core.tracking.exceptions import TrackingError
-from apps.core.tracking.providers.base import BaseTrackingProvider
+from apps.core.tracking.providers.base import BaseTrackingProvider, ProviderName
 
 
 class PostHogProvider(BaseTrackingProvider):
+    name = ProviderName.POSTHOG
+
     def track(self, event: TrackingEvent) -> None:
         try:
             posthog.capture(

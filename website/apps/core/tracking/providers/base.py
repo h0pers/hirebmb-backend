@@ -1,7 +1,8 @@
 import logging
 from abc import ABC, abstractmethod
+from enum import StrEnum
 from functools import cached_property
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -11,7 +12,30 @@ from apps.core.tracking.exceptions import TrackingError
 logger = logging.getLogger(__name__)
 
 
+class ProviderName(StrEnum):
+    """Central enum of provider identifiers. Add a member when adding a provider."""
+
+    LOOPS = "loops"
+    POSTHOG = "posthog"
+
+
 class BaseTrackingProvider(ABC):
+    _names_seen: ClassVar[set[ProviderName]] = set()
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        name = cls.__dict__.get("name")
+        if not isinstance(name, ProviderName):
+            return
+        if name in cls._names_seen:
+            raise TypeError(f"Provider name {name!r} already used by another class")
+        cls._names_seen.add(name)
+
+    @property
+    @abstractmethod
+    def name(self) -> ProviderName:
+        """Unique provider identifier used as the registry lookup key."""
+
     @abstractmethod
     def track(self, event: TrackingEvent) -> None: ...
 

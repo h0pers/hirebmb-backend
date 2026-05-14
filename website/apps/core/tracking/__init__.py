@@ -5,7 +5,11 @@ from apps.core.tracking.events import (
     TrackingEvent,
 )
 from apps.core.tracking.exceptions import TrackingError
-from apps.core.tracking.registry import get_active_providers, register_provider
+from apps.core.tracking.registry import (
+    get_active_providers,
+    get_provider,
+    register_provider,
+)
 from apps.core.tracking.service import TrackingService
 
 __all__ = [
@@ -17,4 +21,5 @@ __all__ = [
     "TrackingService",
     "register_provider",
     "get_active_providers",
+    "get_provider",
 ]
