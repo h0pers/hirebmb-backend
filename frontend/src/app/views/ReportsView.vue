@@ -263,11 +263,11 @@ onUnmounted(() => store.stopAll())
 
       <div v-else class="flex flex-1 min-h-0">
         <!-- ── Left panel: list ── -->
-        <!-- Mobile: hidden when a report is selected (detail takes full screen) -->
-        <!-- Desktop: fixed width when detail is open, full width otherwise -->
+        <!-- Mobile + tablet: hidden when a report is selected (detail takes full screen) -->
+        <!-- Desktop (lg+): fixed width when detail is open, full width otherwise -->
         <div
           class="flex flex-col border-r border-border"
-          :class="selected ? 'hidden md:flex md:w-80 md:shrink-0' : 'flex flex-1'"
+          :class="selected ? 'hidden lg:flex lg:w-80 lg:shrink-0' : 'flex flex-1'"
         >
           <!-- Toolbar -->
           <div class="border-b border-border shrink-0">
@@ -353,13 +353,13 @@ onUnmounted(() => store.stopAll())
         <!-- ── Right panel: detail ── -->
         <div v-if="selected" class="flex flex-col flex-1 min-h-0">
           <!-- Detail header -->
-          <div class="flex items-center justify-between gap-4 px-4 md:px-6 py-4 border-b border-border shrink-0">
+          <div class="flex items-center justify-between gap-4 px-4 lg:px-6 py-4 border-b border-border shrink-0">
             <div class="flex items-center gap-2 min-w-0">
-              <!-- Back button - mobile only -->
+              <!-- Back button - mobile + tablet only -->
               <Button
                 variant="ghost"
                 size="sm"
-                class="md:hidden shrink-0 -ml-1 text-muted-foreground"
+                class="lg:hidden shrink-0 -ml-1 text-muted-foreground"
                 @click="deselectReport"
               >
                 <IconChevronLeft class="size-4" />
@@ -424,7 +424,7 @@ onUnmounted(() => store.stopAll())
               <Button
                 variant="ghost"
                 size="sm"
-                class="hidden md:flex text-muted-foreground hover:text-foreground"
+                class="hidden lg:flex text-muted-foreground hover:text-foreground"
                 @click="deselectReport"
               >
                 <IconX class="size-4" />
@@ -433,7 +433,7 @@ onUnmounted(() => store.stopAll())
           </div>
 
           <ScrollArea class="flex-1 min-h-0">
-            <div class="p-4 md:p-6 space-y-6">
+            <div class="p-4 lg:p-6 space-y-6">
               <!-- Generating -->
               <div v-if="selected.status === 'generating'" class="flex flex-col items-center gap-3 py-16 text-center">
                 <IconLoader2 class="size-8 animate-spin text-amber-400" />
