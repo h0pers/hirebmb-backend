@@ -1,5 +1,8 @@
+from datetime import date
+
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimestampModel
@@ -11,6 +14,29 @@ class CareerEventQuerySet(models.QuerySet):
 
     def past(self):
         return self.filter(end_date__isnull=False)
+
+    def overlapping(self, period_start: date, period_end: date):
+        """
+        Events overlapping [period_start, period_end].
+
+        Rules:
+        - both NULL -> always included
+        - start_date NULL -> point event at end_date
+        - end_date NULL -> ongoing event
+        """
+        return self.filter(
+            # both dates missing
+            Q(start_date__isnull=True, end_date__isnull=True)
+            |
+            # overlap logic
+            (
+                (
+                    Q(start_date__lte=period_end)
+                    | Q(start_date__isnull=True, end_date__lte=period_end)
+                )
+                & (Q(end_date__isnull=True) | Q(end_date__gte=period_start))
+            )
+        )
 
 
 CareerEventManager = models.Manager.from_queryset(CareerEventQuerySet)
