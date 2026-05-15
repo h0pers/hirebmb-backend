@@ -720,17 +720,18 @@ async function handleDelete(id) {
             >
               <div
                 v-if="selectedIds.size > 0"
-                class="fixed bottom-4 sm:bottom-8 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-secondary border border-border text-xs shadow-lg overflow-x-auto"
+                class="fixed bottom-2 left-1/2 -translate-x-1/2 z-50 flex items-center justify-around sm:justify-start min-w-[18rem] sm:min-w-0 gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-secondary border border-border text-xs shadow-lg"
               >
-                <span class="text-muted-foreground font-medium px-1">{{ selectedIds.size }} selected</span>
-                <div class="w-px h-4 bg-border mx-0.5" />
+                <span class="hidden sm:inline text-muted-foreground font-medium px-1 whitespace-nowrap">{{ selectedIds.size }} selected</span>
+                <div class="hidden sm:block w-px h-4 bg-border mx-0.5" />
                 <Button size="sm" variant="ghost" class="h-7 text-xs gap-1" :disabled="batchLoading" @click="openBulkEdit">
                   <IconPencil class="size-3" /> Edit
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger as-child>
                     <Button size="sm" variant="ghost" class="h-7 text-xs" :disabled="batchLoading">
-                      Assign position
+                      <span class="sm:hidden">Assign</span>
+                      <span class="hidden sm:inline">Assign position</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
@@ -740,7 +741,7 @@ async function handleDelete(id) {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <div class="w-px h-4 bg-border mx-0.5" />
+                <div class="hidden sm:block w-px h-4 bg-border mx-0.5" />
                 <Button
                   size="sm"
                   variant="ghost"
@@ -1336,6 +1337,7 @@ async function handleDelete(id) {
 
       <!-- Mobile FABs -->
       <div
+        v-if="selectedIds.size === 0"
         class="fixed right-4 z-50 lg:hidden flex items-center gap-2"
         style="bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px))"
       >
