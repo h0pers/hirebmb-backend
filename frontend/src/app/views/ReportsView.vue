@@ -1,6 +1,8 @@
 <script setup>
 import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { DateFormatter, getLocalTimeZone, parseDate } from '@internationalized/date'
+import { CalendarIcon } from 'lucide-vue-next'
 import {
   IconFileDescription,
   IconPlus,
@@ -31,9 +33,14 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Calendar } from '@/components/ui/calendar'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { useReportsStore } from '@/app/stores/reports'
 import { useAuthStore } from '@/app/stores/auth'
 import { Feature } from '@/app/lib/features'
+
+const df = new DateFormatter('en-US', { dateStyle: 'medium' })
 
 const store = useReportsStore()
 const auth = useAuthStore()
@@ -104,6 +111,31 @@ function buildPresets() {
 }
 
 const presetGroups = buildPresets()
+
+function parseOrUndef(s) {
+  if (!s) return undefined
+  try {
+    return parseDate(s)
+  } catch {
+    return undefined
+  }
+}
+
+const startDate = computed({
+  get: () => parseOrUndef(form.value.period_start),
+  set: (val) => {
+    form.value.period_start = val ? val.toString() : ''
+    activePreset.value = null
+  },
+})
+
+const endDate = computed({
+  get: () => parseOrUndef(form.value.period_end),
+  set: (val) => {
+    form.value.period_end = val ? val.toString() : ''
+    activePreset.value = null
+  },
+})
 
 function applyPreset(preset) {
   activePreset.value = preset.label
@@ -704,11 +736,37 @@ onUnmounted(() => store.stopAll())
                   <div class="grid grid-cols-2 gap-2">
                     <div class="space-y-1">
                       <span class="text-xs text-muted-foreground">Start</span>
-                      <Input v-model="form.period_start" type="date" required @change="activePreset = null" />
+                      <Popover>
+                        <PopoverTrigger as-child>
+                          <Button
+                            variant="outline"
+                            :class="cn('w-full justify-start text-left font-normal', !startDate && 'text-muted-foreground')"
+                          >
+                            <CalendarIcon class="mr-2 h-4 w-4" />
+                            {{ startDate ? df.format(startDate.toDate(getLocalTimeZone())) : 'Pick a date' }}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent class="w-auto p-0" align="start">
+                          <Calendar v-model="startDate" layout="month-and-year" />
+                        </PopoverContent>
+                      </Popover>
                     </div>
                     <div class="space-y-1">
                       <span class="text-xs text-muted-foreground">End</span>
-                      <Input v-model="form.period_end" type="date" required @change="activePreset = null" />
+                      <Popover>
+                        <PopoverTrigger as-child>
+                          <Button
+                            variant="outline"
+                            :class="cn('w-full justify-start text-left font-normal', !endDate && 'text-muted-foreground')"
+                          >
+                            <CalendarIcon class="mr-2 h-4 w-4" />
+                            {{ endDate ? df.format(endDate.toDate(getLocalTimeZone())) : 'Pick a date' }}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent class="w-auto p-0" align="start">
+                          <Calendar v-model="endDate" layout="month-and-year" />
+                        </PopoverContent>
+                      </Popover>
                     </div>
                   </div>
                 </div>
