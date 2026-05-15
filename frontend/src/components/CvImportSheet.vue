@@ -18,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { api } from '@/app/lib/api.js'
+import { fmtDate } from '@/app/lib/date.js'
 import { useAuthStore } from '@/app/stores/auth'
 import { Feature } from '@/app/lib/features.js'
 
@@ -347,7 +348,7 @@ async function importSelected() {
                 </div>
                 <p class="text-xs text-muted-foreground mt-0.5">
                   <span v-if="ev.organization">{{ ev.organization }} · </span>
-                  {{ ev.start_date }} – {{ ev.end_date ?? 'Present' }}
+                  {{ fmtDate(ev.start_date, '%b %Y', 'Unknown') }} – {{ fmtDate(ev.end_date) }}
                 </p>
               </div>
             </label>

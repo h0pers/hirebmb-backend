@@ -33,7 +33,7 @@ class CareerEventSnapshotDTO:
     organization: str
     type: str
     type_label: str
-    start_date: date
+    start_date: date | None
     end_date: date | None
     is_current: bool
     achievements: tuple[AchievementSnapshotDTO, ...]

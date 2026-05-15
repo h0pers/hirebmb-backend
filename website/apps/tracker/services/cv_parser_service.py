@@ -1,7 +1,11 @@
 import base64
-from dataclasses import dataclass, field, fields
+from datetime import date
+from typing import Self
+
+from pydantic import BaseModel, model_validator
 
 from apps.ai.client import get_async_client, get_model
+from apps.tracker.models import Achievement, CareerEvent
 
 _ACHIEVEMENT_SCHEMA = {
     "type": "object",
@@ -10,11 +14,11 @@ _ACHIEVEMENT_SCHEMA = {
         "description": {"type": "string"},
         "type": {
             "type": "string",
-            "enum": ["skill", "project", "cert", "event", "milestone", "other"],
+            "enum": Achievement.Type.values,
         },
         "status": {
             "type": "string",
-            "enum": ["draft", "in_progress", "completed"],
+            "enum": Achievement.Status.values,
         },
         "tags": {
             "type": "array",
@@ -22,16 +26,19 @@ _ACHIEVEMENT_SCHEMA = {
             "description": "Relevant skill or technology tags.",
         },
         "completion_date": {
-            "type": "string",
-            "description": "ISO date YYYY-MM-DD. Only when status is completed.",
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "ISO YYYY-MM-DD. Null if status is not completed or the exact date is unknown.",
         },
     },
-    "required": ["name", "type", "status"],
+    "required": ["name", "description", "type", "status", "tags", "completion_date"],
+    "additionalProperties": False,
 }
 
 _CV_TOOL = {
     "name": "extract_cv",
     "description": "Extract career events and achievements from a CV or resume.",
+    "strict": True,
     "input_schema": {
         "type": "object",
         "properties": {
@@ -44,21 +51,17 @@ _CV_TOOL = {
                         "organization": {"type": "string"},
                         "type": {
                             "type": "string",
-                            "enum": [
-                                "job",
-                                "education",
-                                "freelance",
-                                "volunteer",
-                                "other",
-                            ],
+                            "enum": CareerEvent.Type.values,
                         },
                         "start_date": {
-                            "type": "string",
-                            "description": "ISO date YYYY-MM-DD or YYYY-MM.",
+                            "type": ["string", "null"],
+                            "format": "date",
+                            "description": "ISO YYYY-MM-DD. Null if unknown.",
                         },
                         "end_date": {
-                            "type": "string",
-                            "description": "ISO date YYYY-MM-DD or YYYY-MM. Omit if current role.",
+                            "type": ["string", "null"],
+                            "format": "date",
+                            "description": "ISO YYYY-MM-DD. Null for current roles or unknown end dates.",
                         },
                         "achievements": {
                             "type": "array",
@@ -66,7 +69,15 @@ _CV_TOOL = {
                             "description": "Achievements and accomplishments from this specific role or period.",
                         },
                     },
-                    "required": ["title", "type", "start_date", "achievements"],
+                    "required": [
+                        "title",
+                        "organization",
+                        "type",
+                        "start_date",
+                        "end_date",
+                        "achievements",
+                    ],
+                    "additionalProperties": False,
                 },
             },
             "unassigned_achievements": {
@@ -76,6 +87,7 @@ _CV_TOOL = {
             },
         },
         "required": ["career_events", "unassigned_achievements"],
+        "additionalProperties": False,
     },
 }
 
@@ -84,65 +96,47 @@ Extract all career events (jobs, education, freelance, etc.) and notable achieve
 from this CV. For achievements, be specific: pull out concrete accomplishments, projects,
 certifications, skills demonstrated, and milestones. Infer type and status from context.
 Nest each achievement under the career event it belongs to. Only use unassigned_achievements
-for items that cannot be linked to any specific career event.
+for items that cannot be linked to any specific career event. Always emit full ISO dates
+(YYYY-MM-DD); if only the year or month is known, pick the 1st of January / 1st of that month.
+Use null when no date can be inferred.
 """
 
 
-@dataclass
-class AchievementDTO:
+class AchievementDTO(BaseModel):
     name: str
-    type: str
-    status: str
-    description: str = ""
-    tags: list[str] = field(default_factory=list)
-    completion_date: str | None = None
+    description: str
+    type: Achievement.Type
+    status: Achievement.Status
+    tags: list[str]
+    completion_date: date | None
 
-    @classmethod
-    def from_dict(cls, data: dict) -> "AchievementDTO":
-        known = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in data.items() if k in known})
+    @model_validator(mode="after")
+    def _normalize_completion(self) -> Self:
+        # Reconcile status/completion_date to satisfy Achievement.clean() invariants.
+        if self.status == Achievement.Status.COMPLETED and self.completion_date is None:
+            self.status = Achievement.Status.IN_PROGRESS
+        elif self.status != Achievement.Status.COMPLETED:
+            self.completion_date = None
+        return self
 
 
-@dataclass
-class CareerEventDTO:
+class CareerEventDTO(BaseModel):
     title: str
-    type: str
-    start_date: str
-    organization: str = ""
-    end_date: str | None = None
-    achievements: list[AchievementDTO] = field(default_factory=list)
-
-    @classmethod
-    def from_dict(cls, data: dict) -> "CareerEventDTO":
-        known = {f.name for f in fields(cls)} - {"achievements"}
-        return cls(
-            **{k: v for k, v in data.items() if k in known},
-            achievements=[
-                AchievementDTO.from_dict(a) for a in data.get("achievements", [])
-            ],
-        )
+    organization: str
+    type: CareerEvent.Type
+    start_date: date | None
+    end_date: date | None
+    achievements: list[AchievementDTO]
 
 
-@dataclass
-class CVParseResultDTO:
+class CVParseResultDTO(BaseModel):
     career_events: list[CareerEventDTO]
     unassigned_achievements: list[AchievementDTO]
 
-    @classmethod
-    def from_dict(cls, data: dict) -> "CVParseResultDTO":
-        return cls(
-            career_events=[
-                CareerEventDTO.from_dict(e) for e in data.get("career_events", [])
-            ],
-            unassigned_achievements=[
-                AchievementDTO.from_dict(a)
-                for a in data.get("unassigned_achievements", [])
-            ],
-        )
-
 
 class CVParserService:
-    async def parse(self, file_bytes: bytes) -> CVParseResultDTO:
+    @staticmethod
+    async def parse(file_bytes: bytes) -> CVParseResultDTO:
         encoded = base64.standard_b64encode(file_bytes).decode("utf-8")
 
         response = await get_async_client().messages.create(
@@ -168,4 +162,4 @@ class CVParserService:
             ],
         )
 
-        return CVParseResultDTO.from_dict(response.content[0].input)
+        return CVParseResultDTO.model_validate(response.content[0].input)

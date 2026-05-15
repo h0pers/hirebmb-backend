@@ -83,19 +83,10 @@ class Achievement(OrderedModel, DescriptiveModel, TimestampModel):
                 }
             )
 
-        if self.is_completed is not bool(self.completion_date):
-            if self.is_completed:
-                raise ValidationError(
-                    {"completion_date": _("Completion date is required")}
-                )
-            else:
-                raise ValidationError(
-                    {
-                        "completion_date": _(
-                            "Completion date can be set only if completed"
-                        )
-                    }
-                )
+        if self.completion_date and not self.is_completed:
+            raise ValidationError(
+                {"completion_date": _("Completion date can be set only if completed")}
+            )
 
     @property
     def is_completed(self) -> bool:

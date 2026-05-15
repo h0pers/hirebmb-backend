@@ -29,7 +29,7 @@ class CVCareerEventSerializer(serializers.Serializer):
     title = serializers.CharField()
     organization = serializers.CharField(default="")
     type = serializers.ChoiceField(choices=CareerEvent.Type.choices)
-    start_date = serializers.CharField()
+    start_date = serializers.CharField(allow_null=True, default=None)
     end_date = serializers.CharField(allow_null=True, default=None)
     achievements = CVAchievementSerializer(many=True)
 

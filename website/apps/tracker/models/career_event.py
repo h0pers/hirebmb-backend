@@ -45,7 +45,10 @@ class CareerEvent(TimestampModel):
         choices=Type.choices,
         default=Type.JOB,
     )
-    start_date = models.DateField()
+    start_date = models.DateField(
+        null=True,
+        blank=True,
+    )
     end_date = models.DateField(
         null=True,
         blank=True,
@@ -53,7 +56,7 @@ class CareerEvent(TimestampModel):
     )
 
     class Meta(TimestampModel.Meta):
-        ordering = ["-start_date"]
+        ordering = [models.F("start_date").desc(nulls_last=True)]
 
     def __str__(self) -> str:
         org = f" @ {self.organization}" if self.organization else ""

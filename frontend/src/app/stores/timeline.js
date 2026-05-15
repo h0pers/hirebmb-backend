@@ -34,7 +34,6 @@ export const useTimelineStore = defineStore('timeline', () => {
   async function create(payload) {
     const created = await api.post('/tracker/career-events/', payload)
     events.value.unshift(created)
-    events.value.sort((a, b) => new Date(b.start_date) - new Date(a.start_date))
     return created
   }
 
@@ -42,7 +41,6 @@ export const useTimelineStore = defineStore('timeline', () => {
     const updated = await api.patch(`/tracker/career-events/${id}/`, payload)
     const idx = events.value.findIndex((e) => e.id === id)
     if (idx !== -1) events.value[idx] = updated
-    events.value.sort((a, b) => new Date(b.start_date) - new Date(a.start_date))
     return updated
   }
 

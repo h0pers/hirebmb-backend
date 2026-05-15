@@ -44,15 +44,7 @@ class AchievementSerializer(TaggitSerializer, serializers.ModelSerializer):
             )
 
         is_completed = status == Achievement.Status.COMPLETED
-        if is_completed and not completion_date:
-            raise serializers.ValidationError(
-                {
-                    "completion_date": _(
-                        "Completion date is required when status is completed"
-                    )
-                }
-            )
-        if not is_completed and completion_date:
+        if completion_date and not is_completed:
             raise serializers.ValidationError(
                 {
                     "completion_date": _(
