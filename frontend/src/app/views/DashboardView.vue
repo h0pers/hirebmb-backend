@@ -37,6 +37,7 @@ import { Input } from '@/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RangeCalendar } from '@/components/ui/range-calendar'
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 
 import { useAchievementsStore } from '@/app/stores/achievements'
 import { useTimelineStore } from '@/app/stores/timeline'
@@ -1334,7 +1335,10 @@ async function handleDelete(id) {
       </div>
 
       <!-- Mobile FABs -->
-      <div class="fixed bottom-6 right-4 z-50 lg:hidden flex items-center gap-2">
+      <div
+        class="fixed right-4 z-50 lg:hidden flex items-center gap-2"
+        style="bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px))"
+      >
         <button
           class="h-11 px-4 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center gap-2 text-sm font-medium"
           @click="openNewFromMobile"
@@ -1356,44 +1360,12 @@ async function handleDelete(id) {
         </button>
       </div>
 
-      <!-- Mobile filter backdrop -->
-      <Transition
-        enter-active-class="transition-opacity duration-200"
-        enter-from-class="opacity-0"
-        leave-active-class="transition-opacity duration-200"
-        leave-to-class="opacity-0"
-      >
-        <div
-          v-if="mobileFiltersOpen"
-          class="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          @click="mobileFiltersOpen = false"
-        />
-      </Transition>
-
-      <!-- Mobile filter bottom sheet -->
-      <Transition
-        enter-active-class="transition-transform duration-300 ease-out"
-        enter-from-class="translate-y-full"
-        leave-active-class="transition-transform duration-200 ease-in"
-        leave-to-class="translate-y-full"
-      >
-        <div
-          v-if="mobileFiltersOpen"
-          class="fixed inset-x-0 bottom-0 z-50 bg-card border-t border-border rounded-t-2xl flex flex-col lg:hidden max-h-[80svh]"
-        >
-          <!-- drag handle -->
-          <div class="flex justify-center pt-3 pb-1 shrink-0">
-            <div class="w-10 h-1 rounded-full bg-border" />
-          </div>
-          <div class="px-4 pb-3 border-b border-border flex items-center justify-between shrink-0">
-            <span class="text-sm font-medium">Filters</span>
-            <button
-              class="text-muted-foreground hover:text-foreground transition-colors"
-              @click="mobileFiltersOpen = false"
-            >
-              <IconX class="size-4" />
-            </button>
-          </div>
+      <!-- Mobile filter drawer -->
+      <Drawer v-model:open="mobileFiltersOpen">
+        <DrawerContent class="lg:hidden h-[95dvh] !max-h-[95dvh]">
+          <DrawerHeader class="border-b border-border py-3">
+            <DrawerTitle class="text-sm font-medium text-left">Filters</DrawerTitle>
+          </DrawerHeader>
           <ScrollArea class="flex-1 min-h-0">
             <div class="p-4 flex flex-col gap-4 pb-[env(safe-area-inset-bottom,1rem)]">
               <div class="relative">
@@ -1486,8 +1458,8 @@ async function handleDelete(id) {
               <RouterLink to="/reports"><IconDownload class="size-4" /> Export PDF</RouterLink>
             </Button>
           </div>
-        </div>
-      </Transition>
+        </DrawerContent>
+      </Drawer>
 
       <!-- Achievement form sheet -->
       <AchievementFormSheet
