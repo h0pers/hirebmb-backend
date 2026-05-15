@@ -485,7 +485,6 @@ async function commitEdit(eventId, field) {
   const event = timeline.events.find((e) => e.id === eventId)
   if (!event) return
   if (field === 'title' && !value.trim()) return
-  if (field === 'start_date' && !value) return
   if (value === (event[field] ?? '')) return
 
   await timeline.update(eventId, { [field]: value || null })
@@ -526,17 +525,13 @@ async function commitNewEvent() {
     newEventError.value = 'Title is required.'
     return
   }
-  if (!draft.start_date) {
-    newEventError.value = 'Start date is required.'
-    return
-  }
   newEventCreating.value = true
   try {
     await timeline.create({
       title: draft.title.trim(),
       organization: draft.organization.trim(),
       type: draft.type,
-      start_date: draft.start_date,
+      start_date: draft.start_date || null,
       end_date: draft.end_date || null,
     })
     newEventDraft.value = null
@@ -844,7 +839,7 @@ async function handleDelete(id) {
                           class="bg-transparent outline-none text-foreground border-b border-border hover:border-muted-foreground transition-colors"
                         />
                       </label>
-                      <span class="text-muted-foreground/40">(blank = current)</span>
+                      <span class="text-muted-foreground/40">(both optional · blank end = current)</span>
                     </div>
                     <p v-if="newEventError" class="text-xs text-destructive">{{ newEventError }}</p>
                     <div class="flex items-center gap-2 mt-1">
@@ -1024,7 +1019,7 @@ async function handleDelete(id) {
                         v-else
                         class="cursor-pointer hover:text-foreground active:text-foreground transition-colors shrink-0"
                         @click="startEdit(event.id, 'start_date', event.start_date)"
-                        >{{ fmtDate(event.start_date) }}</span
+                        >{{ fmtDate(event.start_date, '%b %Y', 'Unknown') }}</span
                       >
                       <span class="text-muted-foreground/40">–</span>
                       <input

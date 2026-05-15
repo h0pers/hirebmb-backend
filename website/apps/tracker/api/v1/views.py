@@ -1,5 +1,4 @@
 import asyncio
-import json
 
 import posthog
 from adrf.views import APIView as AsyncAPIView
@@ -85,6 +84,7 @@ from apps.tracker.services import (
     AchievementReorderService,
     CVImportService,
     CVParseResultDTO,
+    CVParserService,
     ReportSnapshotService,
     TrackerAnalyticService,
 )
@@ -411,17 +411,10 @@ class CVParseView(AsyncAPIView):
         serializer = CVUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        # file = serializer.validated_data["file"]
-        # file_bytes = file.read()
-        # result = await CVParserService().parse(file_bytes)
-        await asyncio.sleep(7)
-        return Response(
-            json.loads(
-                '{"career_events":[{"title":"Bachelor of Science (Honours) in Software Development","organization":"Cork Institute of Technology","type":"education","start_date":"2010-09","end_date":null,"achievements":[{"name":"Overall 3rd Year Result: 2H1","description":"Achieved a Second Class Honours Grade 1 result in the third year of the BSc Software Development programme.","type":"milestone","status":"completed","tags":["academic performance"],"completion_date":null},{"name":"Software Group Project – Grocery Store Website (90%)","description":"Created an online website for a grocery store, along with supporting software to maintain the site and generate reports based on customer profiles and key product performers. Specifically responsible for building the website, PHP scripting, and mail server configuration. Developed using Java (NetBeans), PHP, JavaScript, CSS, and HTML. Presented the final project to the lecturer and class group.","type":"project","status":"completed","tags":["Java","PHP","JavaScript","CSS","HTML","NetBeans","web development","mail server"],"completion_date":null},{"name":"Java Game Application (Second Year)","description":"Built a new game in second year using the Java Micro Edition language and the NetBeans development platform.","type":"project","status":"completed","tags":["Java ME","NetBeans","game development","mobile development"],"completion_date":null},{"name":"Server-Side E-Commerce Integration","description":"Expanded a breadboard prototype for an online shopping website and integrated it with the finished site. Used PHP to send dynamically generated PDF order confirmation emails. Implemented session and cookie-based order tracking.","type":"project","status":"completed","tags":["PHP","e-commerce","PDF generation","sessions","cookies","server-side development"],"completion_date":null},{"name":"SQL Scripting for Customer & Order Tracking","description":"Wrote SQL scripts to track customer login details, customer orders, product sales, and payment details. Scripts handled real-time stock updates when orders were placed.","type":"project","status":"completed","tags":["SQL","database","scripting","e-commerce","stock management"],"completion_date":null},{"name":"Analytical & Algorithm Skills","description":"Enhanced analytical skills through modules including Algorithms and Data Structures, and OO Analysis and Design. Frequently applied practical examples to analyse data and address technical issues.","type":"skill","status":"completed","tags":["algorithms","data structures","OO analysis","OO design","analytical thinking"],"completion_date":null},{"name":"Software Design Skills","description":"Designed and iteratively adapted both an online website and a software programme in third year, incorporating feedback from colleagues and peers.","type":"skill","status":"completed","tags":["software design","web design","iterative design","feedback-driven development"],"completion_date":null},{"name":"Modules: Software Testing, Security Penetration Testing, Real Time Systems, Software Project Management, Database Systems, Advanced Object Programming","description":"Completed a range of advanced modules covering software testing, security, real-time systems, project management, databases, and advanced OOP.","type":"skill","status":"completed","tags":["software testing","penetration testing","security","real-time systems","project management","database systems","OOP"],"completion_date":null}]},{"title":"Leaving Certificate","organization":"School, Town, Co. Cork","type":"education","start_date":"2009-09","end_date":"2010-06","achievements":[{"name":"Leaving Certificate – 400 Points","description":"Achieved 400 CAO points in the Irish Leaving Certificate examination.","type":"milestone","status":"completed","tags":["academic performance","Leaving Certificate"],"completion_date":"2010-06-01"}]},{"title":"Assistant IT Technician","organization":"EMC, Ovens, Co. Cork","type":"job","start_date":"2009-06","end_date":"2009-09","achievements":[{"name":"Organisation-Wide Network Mapping","description":"Assisted IT Technicians with network mapping throughout the organisation to ensure coverage was available to all areas.","type":"project","status":"completed","tags":["networking","network mapping","IT support"],"completion_date":null},{"name":"Cross-Functional Software Installation Project","description":"Involved in installing enterprise software as part of a multi-disciplinary project group involving Finance, IT, and HR departments.","type":"project","status":"completed","tags":["software installation","cross-functional teamwork","IT project"],"completion_date":null},{"name":"IT Support & Computer Maintenance","description":"Used initiative to provide support on basic IT-related duties and computer maintenance, learning by observing senior technicians.","type":"skill","status":"completed","tags":["IT support","computer maintenance","initiative"],"completion_date":null}]},{"title":"Senior Sales Assistant","organization":"The Store, Place, Co. Cork","type":"job","start_date":"2008-01","end_date":null,"achievements":[{"name":"Promoted to Senior Sales Assistant","description":"Assigned additional responsibilities as a Senior Sales Assistant in 2010 in recognition of consistent teamwork, customer service, and product knowledge.","type":"milestone","status":"completed","tags":["promotion","customer service","teamwork"],"completion_date":"2010-01-01"},{"name":"Team Supervision & Shift Management","description":"Supervises up to six staff members on the weekend shift, managing rotas, delegating tasks, and monitoring sales targets.","type":"skill","status":"in_progress","tags":["team leadership","supervision","rota management","delegation","sales targets"],"completion_date":null},{"name":"Staff Training & Upselling Programme","description":"Provides training to weekend staff to encourage upselling and highlight product promotions, helping the team exceed daily and monthly sales targets.","type":"skill","status":"in_progress","tags":["training","upselling","sales","coaching","target achievement"],"completion_date":null}]},{"title":"Volunteer – Meals On Wheels","organization":"Simon Community","type":"volunteer","start_date":"2010-01","end_date":null,"achievements":[{"name":"Weekly Meals On Wheels Delivery Volunteer","description":"Volunteers with the Simon Community on a weekly basis to deliver food through the Meals On Wheels programme.","type":"milestone","status":"in_progress","tags":["volunteering","community service","Simon Community"],"completion_date":null}]}],"unassigned_achievements":[{"name":"Soccer – League Final Winner & Team Captain","description":"Plays on the senior team for Town Soccer Club. Captained the team to win the league final in 2013.","type":"milestone","status":"completed","tags":["leadership","sports","soccer","captaincy"],"completion_date":"2013-01-01"},{"name":"Student Member of IT@Cork","description":"Active student member of IT@Cork, attending regular meetings and industry information sessions to stay current with the technology sector.","type":"event","status":"in_progress","tags":["networking","IT industry","professional development","IT@Cork"],"completion_date":null}]}'
-            ),
-        )
-
-        # return Response(CVParseResultSerializer(result).data)
+        file = serializer.validated_data["file"]
+        file_bytes = file.read()
+        result = await CVParserService.parse(file_bytes)
+        return Response(CVParseResultSerializer(result).data)
 
 
 class CVImportView(APIView):
@@ -431,7 +424,7 @@ class CVImportView(APIView):
         serializer = CVParseResultSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        result = CVParseResultDTO.from_dict(serializer.validated_data)
+        result = CVParseResultDTO.model_validate(serializer.validated_data)
         imported = CVImportService.import_cv(user=request.user, result=result)
 
         return Response(

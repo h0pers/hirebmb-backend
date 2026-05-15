@@ -3,7 +3,6 @@ from collections import defaultdict
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.db.models import Max
-from django.utils.dateparse import parse_date
 from django.utils.text import slugify
 from taggit.models import Tag, TaggedItem
 
@@ -15,21 +14,6 @@ _BATCH_SIZE = 500
 
 
 class CVImportService:
-    @staticmethod
-    def _parse_date(value: str | None):
-        """Parse ISO date string (YYYY-MM-DD or YYYY-MM). Returns None for blank input."""
-        if not value:
-            return None
-        if len(value) == 7:
-            value = f"{value}-01"
-        return parse_date(value)
-
-    @staticmethod
-    def _apply_invariants(achievement: Achievement) -> None:
-        """Enforce model invariants that bulk_create bypasses (clean() is not called)."""
-        if achievement.status != Achievement.Status.COMPLETED:
-            achievement.completion_date = None
-
     @classmethod
     def _bulk_create_career_events(
         cls, user, result: CVParseResultDTO
@@ -41,8 +25,8 @@ class CVImportService:
                     title=dto.title,
                     organization=dto.organization,
                     type=dto.type,
-                    start_date=cls._parse_date(dto.start_date),
-                    end_date=cls._parse_date(dto.end_date),
+                    start_date=dto.start_date,
+                    end_date=dto.end_date,
                 )
                 for dto in result.career_events
             ],
@@ -110,10 +94,9 @@ class CVImportService:
                 description=ach_dto.description,
                 type=ach_dto.type,
                 status=ach_dto.status,
-                completion_date=cls._parse_date(ach_dto.completion_date),
+                completion_date=ach_dto.completion_date,
                 order=order_counter[group_key],
             )
-            cls._apply_invariants(achievement)
             achievements.append(achievement)
             order_counter[group_key] += 1
             tags_per_idx.append(ach_dto.tags)

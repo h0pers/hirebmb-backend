@@ -116,17 +116,13 @@ async function saveEvent() {
     saveError.value = 'Title is required.'
     return
   }
-  if (!form.value.start_date) {
-    saveError.value = 'Start date is required.'
-    return
-  }
   saving.value = true
   try {
     const payload = {
       title: form.value.title.trim(),
       organization: form.value.organization.trim(),
       type: form.value.type,
-      start_date: form.value.start_date,
+      start_date: form.value.start_date || null,
       end_date: form.value.end_date || null,
     }
     if (editingEvent.value) {
@@ -288,7 +284,7 @@ const isNew = computed(() => !editingEvent.value)
                       <div class="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
                         <IconCalendar class="size-3.5 shrink-0" />
                         <span>
-                          {{ fmtDate(event.start_date) }} - {{ fmtDate(event.end_date) }}
+                          {{ fmtDate(event.start_date, '%b %Y', 'Unknown') }} - {{ fmtDate(event.end_date) }}
                           <span class="text-muted-foreground/50">
                             &middot; {{ fmtDuration(event.start_date, event.end_date) }}</span
                           >

@@ -123,14 +123,12 @@ const calendarDate = computed({
   },
   set: (val) => {
     form.value.completion_date = val ? val.toString() : ''
-    dateError.value = false
   },
 })
 
 const nameError = ref(false)
-const dateError = ref(false)
 
-const needsDate = computed(() => form.value.status === 'completed')
+const showDateField = computed(() => form.value.status === 'completed')
 
 function save() {
   if (props.bulkMode) {
@@ -139,14 +137,9 @@ function save() {
   }
 
   nameError.value = false
-  dateError.value = false
 
   if (!form.value.name.trim()) {
     nameError.value = true
-    return
-  }
-  if (needsDate.value && !form.value.completion_date) {
-    dateError.value = true
     return
   }
 
@@ -161,7 +154,7 @@ function save() {
     other_type_name: form.value.type === 'other' ? (form.value.other_type_name?.trim() ?? '') : '',
     description: form.value.description,
     status: form.value.status,
-    completion_date: needsDate.value ? form.value.completion_date : null,
+    completion_date: showDateField.value && form.value.completion_date ? form.value.completion_date : null,
     tags,
     career_event: form.value.career_event ?? null,
   }
@@ -175,13 +168,6 @@ function save() {
 }
 
 function saveBulk() {
-  dateError.value = false
-
-  if (needsDate.value && !form.value.completion_date) {
-    dateError.value = true
-    return
-  }
-
   const payload = {}
 
   if (form.value.type !== BULK_NO_CHANGE) {
@@ -191,7 +177,7 @@ function saveBulk() {
 
   if (form.value.status !== BULK_NO_CHANGE) {
     payload.status = form.value.status
-    payload.completion_date = form.value.status === 'completed' ? form.value.completion_date : null
+    payload.completion_date = form.value.status === 'completed' && form.value.completion_date ? form.value.completion_date : null
   }
 
   if (form.value.career_event !== BULK_NO_CHANGE) {
@@ -305,14 +291,14 @@ function saveBulk() {
         </div>
 
         <!-- Completion date -->
-        <div v-if="needsDate" class="flex flex-col gap-1.5">
-          <Label>Completion date <span class="text-destructive">*</span></Label>
+        <div v-if="showDateField" class="flex flex-col gap-1.5">
+          <Label>Completion date</Label>
           <Popover>
             <PopoverTrigger as-child>
               <Button
                 variant="outline"
                 :disabled="formDisabled"
-                :class="cn('w-full justify-start text-left font-normal', !calendarDate && 'text-muted-foreground', dateError && 'border-destructive')"
+                :class="cn('w-full justify-start text-left font-normal', !calendarDate && 'text-muted-foreground')"
               >
                 <CalendarIcon class="mr-2 h-4 w-4" />
                 {{ calendarDate ? df.format(calendarDate.toDate(getLocalTimeZone())) : 'Pick a date' }}
@@ -322,7 +308,6 @@ function saveBulk() {
               <Calendar v-model="calendarDate" layout="month-and-year" />
             </PopoverContent>
           </Popover>
-          <p v-if="dateError" class="text-xs text-destructive">Completion date is required when status is completed.</p>
         </div>
 
         <!-- Career position -->
