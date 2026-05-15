@@ -6,6 +6,7 @@ from rest_framework.generics import DestroyAPIView, GenericAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.authentication.api.throttling import ManageEmailThrottle
 from apps.authentication.services import request_email_change
 
 from .serializers import EmailAddressSerializer
@@ -15,6 +16,7 @@ class ChangeEmailAddressView(GenericAPIView):
     """Requests an email change. Sends a verification email to the new address."""
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ManageEmailThrottle]
     serializer_class = EmailAddressSerializer
 
     def post(self, request):
