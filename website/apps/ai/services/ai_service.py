@@ -10,6 +10,8 @@ from django.db.models.query import RawQuerySet
 from apps.ai.client import get_async_client, get_model
 from apps.ai.models import Chat, Message
 
+HISTORY_TURN_LIMIT: int = 20
+
 # Walks from the given leaf up to the root via parent links, returns branch in
 # chronological order. Single round-trip regardless of branch depth.
 _BRANCH_HISTORY_SQL = """
@@ -185,8 +187,11 @@ class AIService:
             return HistoryDTO(messages=[])
 
         rows = await sync_to_async(list)(cls.fetch_branch(effective_leaf_id))
+        truncated = rows[-HISTORY_TURN_LIMIT:]
+        while truncated and truncated[0].role != Message.Role.USER:
+            truncated = truncated[1:]
         return HistoryDTO(
-            messages=[MessageDTO(role=m.role, content=m.content) for m in rows]
+            messages=[MessageDTO(role=m.role, content=m.content) for m in truncated]
         )
 
     async def stream_reply(
@@ -231,10 +236,15 @@ class AIService:
             async for delta in stream.text_stream:
                 full_reply.append(delta)
                 yield delta
+            final_message = await stream.get_final_message()
 
-        # Save after all chunks are yielded; parent is the user message, not the prior assistant reply.
+        usage = final_message.usage
         assistant_msg = await sync_to_async(AIService._save_assistant_message)(
-            chat, "".join(full_reply), user_message_id
+            chat,
+            "".join(full_reply),
+            user_message_id,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
         )
         if result is not None:
             result.message = assistant_msg
@@ -254,12 +264,21 @@ class AIService:
 
     @staticmethod
     @transaction.atomic
-    def _save_assistant_message(chat: Chat, reply: str, parent_id: int) -> Message:
+    def _save_assistant_message(
+        chat: Chat,
+        reply: str,
+        parent_id: int,
+        *,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+    ) -> Message:
         msg = Message.objects.create(
             chat=chat,
             role=Message.Role.ASSISTANT,
             content=reply,
             parent_id=parent_id,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
         )
         chat.active_leaf = msg
         chat.save(update_fields=["active_leaf", "updated_at"])

@@ -36,7 +36,7 @@ class ContextService:
             lines.append("## Career History")
             for event in career_events:
                 end = event.end_date.strftime("%b %Y") if event.end_date else "present"
-                start = event.start_date.strftime("%b %Y")
+                start = event.start_date.strftime("%b %Y") if event.start_date else end
                 org = f" at {event.organization}" if event.organization else ""
                 lines.append(
                     f"- {event.get_type_display()}: {event.title}{org} "

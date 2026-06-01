@@ -1,7 +1,6 @@
 import logging
 import uuid
 
-import posthog
 import sentry_sdk
 from adrf import mixins
 from adrf.generics import GenericAPIView
@@ -14,9 +13,17 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.ai.api.permissions import CanChatWithAI
+from apps.ai.api.throttling import AiMessageThrottle
 from apps.ai.models import Chat, Message
+from apps.ai.quotas import AiMetric
 from apps.ai.services import AIService, ContextService
 from apps.ai.services import StreamReplyResult as AiStreamResult
+from apps.ai.tracking import (
+    track_ai_message_edited,
+    track_ai_message_retried,
+    track_ai_message_sent,
+)
 from apps.core.sse import (
     ServerSentEventResponse,
     sse_chunk,
@@ -24,7 +31,7 @@ from apps.core.sse import (
     sse_error,
     sse_meta,
 )
-from apps.payments.api.v1.permissions import CanUseAI
+from apps.payments.services import QuotaService
 
 from .schema import (
     chat_viewset_schema,
@@ -38,7 +45,6 @@ from .serializers import (
     EditMessageSerializer,
     SendMessageSerializer,
 )
-from .throttles import AiMessageThrottle
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +58,11 @@ async def _get_chat_and_message(
 
 
 def _sse_stream(
-    chat: Chat, system_prompt: str, message_id: int = None, user_message_id: int = None
+    chat: Chat,
+    system_prompt: str,
+    user,
+    message_id: int = None,
+    user_message_id: int = None,
 ) -> ServerSentEventResponse:
     async def stream():
         if user_message_id is not None:
@@ -67,6 +77,7 @@ def _sse_stream(
         except AnthropicAPIError as e:
             logger.error("Anthropic API error in chat %s", chat.pk, exc_info=e)
             sentry_sdk.capture_exception(e)
+            await QuotaService.arefund(user, AiMetric.GENERATIONS)
             yield sse_error(
                 "We are facing some issues on our side. Please try again later."
             )
@@ -88,7 +99,7 @@ class ChatViewSet(
 ):
     def get_permissions(self):
         if self.action in ("acreate", "message"):
-            return [IsAuthenticated(), CanUseAI()]
+            return [IsAuthenticated(), CanChatWithAI()]
         return [IsAuthenticated()]
 
     def get_throttles(self):
@@ -116,28 +127,35 @@ class ChatViewSet(
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user_message = serializer.validated_data["message"]
-        posthog.capture("ai_message_sent", distinct_id=str(request.user.pk))
+        await QuotaService.acheck_and_consume(request.user, AiMetric.GENERATIONS)
+        track_ai_message_sent(request.user)
 
         msg = await AIService.record_user_turn(chat, user_message)
         system_prompt = await ContextService.build_system_prompt(request.user)
-        return _sse_stream(chat, system_prompt, user_message_id=msg.pk if msg else None)
+        return _sse_stream(
+            chat,
+            system_prompt,
+            request.user,
+            user_message_id=msg.pk if msg else None,
+        )
 
 
 @message_retry_schema
 class MessageRetryView(APIView):
-    permission_classes = [IsAuthenticated, CanUseAI]
+    permission_classes = [IsAuthenticated, CanChatWithAI]
     throttle_classes = [AiMessageThrottle]
 
     async def post(self, request, chat_pk, message_pk):
         chat, message = await _get_chat_and_message(chat_pk, message_pk, request.user)
-        posthog.capture("ai_message_retried", distinct_id=str(request.user.pk))
+        await QuotaService.acheck_and_consume(request.user, AiMetric.GENERATIONS)
+        track_ai_message_retried(request.user)
         system_prompt = await ContextService.build_system_prompt(request.user)
-        return _sse_stream(chat, system_prompt, message_id=message.pk)
+        return _sse_stream(chat, system_prompt, request.user, message_id=message.pk)
 
 
 @message_edit_schema
 class MessageEditView(GenericAPIView):
-    permission_classes = [IsAuthenticated, CanUseAI]
+    permission_classes = [IsAuthenticated, CanChatWithAI]
     throttle_classes = [AiMessageThrottle]
     serializer_class = EditMessageSerializer
 
@@ -148,10 +166,11 @@ class MessageEditView(GenericAPIView):
         serializer.is_valid(raise_exception=True)
         content = serializer.validated_data["content"]
 
-        posthog.capture("ai_message_edited", distinct_id=str(request.user.pk))
+        await QuotaService.acheck_and_consume(request.user, AiMetric.GENERATIONS)
+        track_ai_message_edited(request.user)
         msg = await AIService.record_edit_turn(chat, content, message)
         system_prompt = await ContextService.build_system_prompt(request.user)
-        return _sse_stream(chat, system_prompt, user_message_id=msg.pk)
+        return _sse_stream(chat, system_prompt, request.user, user_message_id=msg.pk)
 
 
 @message_activate_schema
