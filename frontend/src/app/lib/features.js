@@ -10,10 +10,11 @@ export const Feature = Object.freeze({
   // Reports
   GENERATE_REPORT: 'generate_report',
   // AI
-  USE_AI_FULL: 'use_ai_full',
-  // Documents
-  UPLOAD_DOCUMENTS: 'upload_documents',
+  CHAT_WITH_AI: 'chat_with_ai',
   // Achievements
-  CREATE_ACHIEVEMENT_UNLIMITED: 'create_achievement_unlimited',
-  PARSE_CV: 'parse_cv',
+  CREATE_ACHIEVEMENT: 'create_achievement',
+  UPLOAD_DOCUMENTS: 'upload_documents',
+  IMPORT_CV: 'import_cv',
+  // Career events
+  CREATE_CAREER_EVENT: 'create_career_event',
 })

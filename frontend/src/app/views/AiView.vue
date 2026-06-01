@@ -17,11 +17,13 @@ import {
 } from '@tabler/icons-vue'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
+import QuotaBanner from '@/components/QuotaBanner.vue'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAiStore } from '@/app/stores/ai'
 import { useAuthStore } from '@/app/stores/auth'
+import { Metric, useQuotasStore } from '@/app/stores/quotas'
 import { isForbidden } from '@/app/lib/api'
 import { copyToClipboard } from '@/app/lib/clipboard'
 import { Feature } from '@/app/lib/features'
@@ -64,12 +66,15 @@ const animState = ref('fusing')
 
 const aiStore = useAiStore()
 const auth = useAuthStore()
+const quotas = useQuotasStore()
 const route = useRoute()
 const router = useRouter()
 
-const canUseAI = computed(() => auth.hasFeature(Feature.USE_AI_FULL))
+const canUseAI = computed(() => auth.hasFeature(Feature.CHAT_WITH_AI))
 const showPaywall = computed(() => !canUseAI.value && !route.params.chatId)
 const lockedChat = computed(() => !canUseAI.value && !!route.params.chatId)
+const aiQuota = computed(() => quotas.get(Metric.AI_GENERATIONS))
+const aiQuotaExhausted = computed(() => !!aiQuota.value && aiQuota.value.is_exhausted)
 
 // ─── Chat state ───────────────────────────────────────────────────────────────
 
@@ -127,6 +132,7 @@ onMounted(() => {
     }, 2900)
   }
   textarea.value?.focus()
+  quotas.fetch()
 })
 
 // Handles param changes on the same route (chat switches and new-chat URL update)
@@ -238,6 +244,7 @@ async function consumeStreamResponse(response, userMsgIndex = -1) {
   isStreaming.value = false
   abortController = null
   await scrollToBottom()
+  quotas.fetch()
 }
 
 async function consumeSSE(response, onChunk, onDone, onError, onMeta) {
@@ -757,6 +764,11 @@ function handleKeydown(e) {
             {{ streamError }}
           </div>
 
+          <!-- AI quota banner -->
+          <div v-if="aiQuota && !aiQuota.is_unlimited && canUseAI" class="shrink-0 mx-3 md:mx-auto md:max-w-3xl mb-2 w-[calc(100%-1.5rem)] md:w-full">
+            <QuotaBanner :quota="aiQuota" threshold="warning" />
+          </div>
+
           <!-- Upgrade banner (existing locked chats) -->
           <div
             v-if="lockedChat"
@@ -784,8 +796,14 @@ function handleKeydown(e) {
                   ref="textarea"
                   v-model="input"
                   rows="1"
-                  :placeholder="lockedChat ? 'Upgrade your plan to send messages...' : 'Ask anything about your career...'"
-                  :disabled="lockedChat"
+                  :placeholder="
+                    lockedChat
+                      ? 'Upgrade your plan to send messages...'
+                      : aiQuotaExhausted
+                        ? 'AI quota reached. Upgrade to keep going...'
+                        : 'Ask anything about your career...'
+                  "
+                  :disabled="lockedChat || aiQuotaExhausted"
                   class="flex-1 bg-transparent text-sm placeholder:text-muted-foreground resize-none outline-none py-1 max-h-[200px] leading-relaxed disabled:cursor-not-allowed"
                   @keydown="handleKeydown"
                   @input="autoResize"
@@ -804,7 +822,7 @@ function handleKeydown(e) {
                     v-else
                     size="icon"
                     class="size-8 bg-yellow-400 hover:bg-yellow-300 text-black disabled:opacity-40 transition-transform hover:scale-110 active:scale-95"
-                    :disabled="!input.trim() || lockedChat"
+                    :disabled="!input.trim() || lockedChat || aiQuotaExhausted"
                     @click="sendMessage()"
                   >
                     <IconArrowUp class="size-4" />

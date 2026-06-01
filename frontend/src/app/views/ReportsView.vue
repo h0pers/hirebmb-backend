@@ -25,6 +25,7 @@ import {
 } from '@tabler/icons-vue'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
+import QuotaBanner from '@/components/QuotaBanner.vue'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,6 +39,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils'
 import { useReportsStore } from '@/app/stores/reports'
 import { useAuthStore } from '@/app/stores/auth'
+import { Metric, useQuotasStore } from '@/app/stores/quotas'
 import { Feature } from '@/app/lib/features'
 
 const df = new DateFormatter('en-US', { dateStyle: 'medium' })
@@ -45,8 +47,10 @@ const df = new DateFormatter('en-US', { dateStyle: 'medium' })
 const store = useReportsStore()
 const auth = useAuthStore()
 const router = useRouter()
+const quotas = useQuotasStore()
 
 const canGenerateReport = computed(() => auth.hasFeature(Feature.GENERATE_REPORT))
+const reportQuota = computed(() => quotas.get(Metric.REPORTS))
 
 // ─── Create sheet ─────────────────────────────────────────────────────────────
 
@@ -167,6 +171,7 @@ async function submitCreate() {
     const created = await store.create(form.value)
     createOpen.value = false
     selectReport(created)
+    quotas.fetch()
   } catch (e) {
     formError.value = e?.data?.period_end?.[0] ?? e?.data?.detail ?? 'Something went wrong.'
   } finally {
@@ -249,7 +254,10 @@ function fmtRate(r) {
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
-onMounted(() => store.fetchAll())
+onMounted(() => {
+  store.fetchAll()
+  quotas.fetch()
+})
 onUnmounted(() => store.stopAll())
 </script>
 
@@ -307,10 +315,13 @@ onUnmounted(() => store.stopAll())
               <span class="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 {{ store.reports.length }} report{{ store.reports.length === 1 ? '' : 's' }}
               </span>
-              <Button size="sm" @click="openCreate">
+              <Button size="sm" :disabled="reportQuota?.is_exhausted" @click="openCreate">
                 <IconPlus class="size-3.5" />
                 New
               </Button>
+            </div>
+            <div v-if="reportQuota && !reportQuota.is_unlimited" class="px-4 lg:px-6 pb-3">
+              <QuotaBanner :quota="reportQuota" threshold="warning" />
             </div>
           </div>
 
@@ -718,6 +729,7 @@ onUnmounted(() => store.stopAll())
           <form class="flex flex-col flex-1 overflow-hidden" @submit.prevent="submitCreate">
             <ScrollArea class="flex-1 min-h-0">
               <div class="px-6 py-5 space-y-5">
+                <QuotaBanner v-if="reportQuota && !reportQuota.is_unlimited" :quota="reportQuota" threshold="warning" />
                 <!-- Title -->
                 <div class="space-y-1.5">
                   <Label for="report-title">Title</Label>
@@ -809,9 +821,9 @@ onUnmounted(() => store.stopAll())
 
             <!-- Footer -->
             <div class="shrink-0 px-6 py-4 border-t border-border flex gap-2">
-              <Button type="submit" class="flex-1" :disabled="saving">
+              <Button type="submit" class="flex-1" :disabled="saving || reportQuota?.is_exhausted">
                 <IconLoader2 v-if="saving" class="size-4 animate-spin" />
-                {{ saving ? 'Creating...' : 'Create Report' }}
+                {{ saving ? 'Creating...' : reportQuota?.is_exhausted ? 'Limit reached' : 'Create Report' }}
               </Button>
               <Button type="button" variant="outline" @click="createOpen = false">Cancel</Button>
             </div>

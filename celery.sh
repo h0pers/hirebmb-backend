@@ -3,4 +3,6 @@
 
 if [ "$1" = "--worker" ]; then
   su-exec "$USER" celery -A website worker -l INFO
+elif [ "$1" = "--beat" ]; then
+  su-exec "$USER" celery -A website beat -l INFO
 fi

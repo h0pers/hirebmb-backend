@@ -28,17 +28,17 @@ class StripeCustomerService:
                 email=user.email,
             )
 
-    @staticmethod
+    @classmethod
     @transaction.atomic
-    def get_or_create_customer(user: AbstractUser) -> tuple[StripeCustomer, bool]:
+    def get_or_create_customer(cls, user: AbstractUser) -> tuple[StripeCustomer, bool]:
         # Lock the user row to serialize concurrent requests for the same user.
         # Without this, two concurrent checkouts could both see DoesNotExist
         # and create duplicate Stripe customers.
-        user.__class__.objects.select_for_update().filter(pk=user.pk).exists()
+        user.__class__.objects.select_for_update().get(pk=user.pk)
         try:
             return StripeCustomer.objects.get(user=user), False
         except StripeCustomer.DoesNotExist:
-            return StripeCustomerService.create_customer(user), True
+            return cls.create_customer(user), True
 
     @staticmethod
     def mark_trial_used(user: AbstractUser) -> None:

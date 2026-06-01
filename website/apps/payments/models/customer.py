@@ -19,10 +19,12 @@ class StripeCustomer(TimestampModel):
         max_length=255,
         unique=True,
         db_index=True,
+        verbose_name=_("Stripe customer ID"),
         help_text=_("Stripe customer identifier"),
     )
     has_used_trial = models.BooleanField(
         default=False,
+        verbose_name=_("Used trial before"),
         help_text=_("Set once this customer has ever had a trialing subscription."),
     )
 

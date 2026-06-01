@@ -54,6 +54,8 @@ class Message(TimestampModel):
         choices=Role.choices,
     )
     content = models.TextField()
+    input_tokens = models.PositiveIntegerField(null=True, blank=True)
+    output_tokens = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta(TimestampModel.Meta):
         ordering = ["created_at"]

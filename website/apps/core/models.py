@@ -1,6 +1,18 @@
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVector
+from django.contrib.sites.models import Site as DjangoSite
 from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+
+class ActivatableModel(models.Model):
+    """Abstract base adding a boolean `is_active` flag."""
+
+    is_active = models.BooleanField(default=True, verbose_name=_("Active"))
+
+    class Meta:
+        ordering = ["-is_active"]
+        abstract = True
 
 
 class TimestampModel(models.Model):
@@ -32,3 +44,11 @@ class DescriptiveModel(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Site(DjangoSite):
+    class Meta:
+        proxy = True
+        app_label = "core"
+        verbose_name = _("site")
+        verbose_name_plural = _("sites")

@@ -3,6 +3,8 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 from django.utils.translation import gettext as _
 
+from apps.payments.models import Plan
+
 # Create your models here.
 
 
@@ -42,6 +44,14 @@ class CustomUserManager(UserManager):
 class CustomUser(AbstractUser):
     username = None
     email = models.EmailField(_("email address"), unique=True)
+    plan = models.ForeignKey(
+        Plan,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="users",
+        help_text=_("Current service tier."),
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

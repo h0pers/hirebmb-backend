@@ -8,8 +8,11 @@ class CoreConfig(AppConfig):
     name = "apps.core"
 
     def ready(self):
+        from apps.core.admin import register_third_party_admins
         from apps.core.tracking import register_provider
         from apps.core.tracking.providers import LoopsProvider, PostHogProvider
+
+        register_third_party_admins()
 
         if settings.POSTHOG_API_KEY:
             posthog.api_key = settings.POSTHOG_API_KEY

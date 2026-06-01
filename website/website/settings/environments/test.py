@@ -22,8 +22,8 @@ CSRF_COOKIE_SECURE = False
 SECURE_SSL_REDIRECT = False
 SECURE_HSTS_SECONDS = 0
 
-# Change the default test runner for django_testcontainers_plus
-TEST_RUNNER = "django_testcontainers_plus.runner.TestcontainersRunner"
+CELERY_TASK_ALWAYS_EAGER = True
+CELERY_TASK_EAGER_PROPAGATES = True
 
 # Email backend for tests (Mailhog)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

@@ -4,7 +4,7 @@ from wagtail.admin.panels import FieldPanel, MultiFieldPanel
 from wagtail.fields import RichTextField
 from wagtail.models import Page
 
-from apps.payments.contexts import active_products
+from apps.payments.contexts import active_plans
 
 
 class HomePage(Page):
@@ -49,7 +49,7 @@ class HomePage(Page):
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
-        context.update(active_products(request))
+        context.update(active_plans())
         return context
 
     class Meta:

@@ -6,4 +6,9 @@ class CustomUserConfig(AppConfig):
     name = "apps.authentication"
 
     def ready(self):
+        import auth_kit.serializers  # noqa: F401
+
         import apps.authentication.signals  # noqa: F401
+        from apps.authentication.admin import register_third_party_admins
+
+        register_third_party_admins()

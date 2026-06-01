@@ -36,7 +36,6 @@ components = [
     "components/rest_framework.py",
     "components/celery.py",
     "components/stripe.py",
-    "components/plans.py",
     "components/analytics.py",
     "components/vite.py",
     "components/ai.py",

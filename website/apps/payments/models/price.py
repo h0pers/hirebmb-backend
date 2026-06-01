@@ -1,15 +1,48 @@
-from django.contrib.auth.models import Group
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from djmoney.models.fields import MoneyField
 
-from apps.core.models import TimestampModel
+from apps.core.models import ActivatableModel, TimestampModel
 
 from .product import Product
 
 
-class Price(TimestampModel):
+class PriceQuerySet(models.QuerySet):
+    def displayable(self):
+        return self.filter(
+            is_active=True,
+            product__is_active=True,
+            product__is_public=True,
+            product__plan__is_active=True,
+            product__plan__is_public=True,
+        )
+
+    def available_for_checkout(self):
+        return self.filter(
+            is_active=True,
+            product__is_active=True,
+            product__is_public=True,
+            product__plan__is_active=True,
+            product__plan__is_public=True,
+        ).exclude(product__plan__is_default_free=True)
+
+
+class PriceManager(models.Manager.from_queryset(PriceQuerySet)):
+    pass
+
+
+class DisplayPriceManager(PriceManager):
+    def get_queryset(self):
+        return super().get_queryset().displayable()
+
+
+class CheckoutPriceManager(PriceManager):
+    def get_queryset(self):
+        return super().get_queryset().available_for_checkout()
+
+
+class Price(ActivatableModel, TimestampModel):
     """
     Pricing configuration for subscriptions
     """
@@ -29,17 +62,15 @@ class Price(TimestampModel):
         max_length=255,
         unique=True,
         db_index=True,
+        verbose_name=_("Stripe price ID"),
         help_text=_("Stripe price identifier"),
     )
-    nickname = models.CharField(max_length=150, blank=True)
-
     amount = MoneyField(
         max_digits=12,
         decimal_places=2,
         default_currency="USD",
         help_text=_("Price amount and currency"),
     )
-
     recurring_interval = models.CharField(
         max_length=10,
         choices=BillingInterval.choices,
@@ -50,7 +81,6 @@ class Price(TimestampModel):
         default=1,
         help_text=_("Number of intervals between billings"),
     )
-
     trial_period_days = models.PositiveIntegerField(
         null=True,
         blank=True,
@@ -60,15 +90,9 @@ class Price(TimestampModel):
         ),
     )
 
-    is_active = models.BooleanField(default=True)
-
-    access_group = models.ForeignKey(
-        Group,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        help_text=_("Group granted while this price is active"),
-    )
+    objects = PriceManager()
+    display_objects = DisplayPriceManager()
+    checkout_objects = CheckoutPriceManager()
 
     def __str__(self) -> str:
-        return self.nickname or self.stripe_price_id
+        return self.stripe_price_id

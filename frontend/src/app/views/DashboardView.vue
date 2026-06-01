@@ -29,6 +29,7 @@ import BulkTable from '@/components/BulkTable.vue'
 import AchievementCard from '@/components/AchievementCard.vue'
 import AchievementFormSheet from '@/components/AchievementFormSheet.vue'
 import CvImportSheet from '@/components/CvImportSheet.vue'
+import QuotaBanner from '@/components/QuotaBanner.vue'
 import { CalendarDate } from '@internationalized/date'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
@@ -41,16 +42,19 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/u
 
 import { useAchievementsStore } from '@/app/stores/achievements'
 import { useTimelineStore } from '@/app/stores/timeline'
-import { useAuthStore } from '@/app/stores/auth'
+import { Metric, useQuotasStore } from '@/app/stores/quotas'
 import { fmtDate, fmtDuration } from '@/app/lib/date.js'
 import { EVENT_TYPES, EVENT_TYPE_ENTRIES } from '@/app/lib/eventTypes.js'
-import { Feature } from '@/app/lib/features'
 
 const store = useAchievementsStore()
 const timeline = useTimelineStore()
-const auth = useAuthStore()
+const quotas = useQuotasStore()
 
-const canCreateUnlimited = computed(() => auth.hasFeature(Feature.CREATE_ACHIEVEMENT_UNLIMITED))
+const achievementQuota = computed(() => quotas.get(Metric.ACHIEVEMENTS))
+const showLimitPill = computed(() => {
+  const q = achievementQuota.value
+  return q != null && !q.is_unlimited && !q.is_exhausted
+})
 const route = useRoute()
 const router = useRouter()
 
@@ -195,10 +199,21 @@ function reloadVisibleSections(filters) {
 onMounted(async () => {
   const filters = currentFilters()
   if (viewMode.value === 'bulk') {
-    await Promise.all([timeline.fetchAll(), store.fetchTags(), store.fetchStats(filters), store.fetchAll(filters, 1)])
+    await Promise.all([
+      timeline.fetchAll(),
+      store.fetchTags(),
+      store.fetchStats(filters),
+      store.fetchAll(filters, 1),
+      quotas.fetch(),
+    ])
     bulkReady.value = true
   } else {
-    await Promise.all([timeline.fetchAll(), store.fetchTags(), store.fetchStats(filters)])
+    await Promise.all([
+      timeline.fetchAll(),
+      store.fetchTags(),
+      store.fetchStats(filters),
+      quotas.fetch(),
+    ])
     sectionsReady.value = true  // sections load lazily as they enter viewport
   }
 })
@@ -671,19 +686,23 @@ async function handleDelete(id) {
             </div>
           </div>
 
-          <!-- Limit notice -->
+          <!-- Quota banner: shows when nearing or past achievement limit -->
+          <div v-if="achievementQuota && !achievementQuota.is_unlimited" class="px-5 pt-3 shrink-0">
+            <QuotaBanner :quota="achievementQuota" threshold="warning" />
+          </div>
+
+          <!-- Compact info pill (always-on for plans with a limit, hidden when banner is louder) -->
           <div
-            v-if="!canCreateUnlimited"
-            class="flex items-center gap-2 px-5 py-2 border-b border-border/40 bg-amber-500/[0.03] shrink-0"
+            v-if="showLimitPill && (achievementQuota?.percent_used ?? 0) < 75"
+            class="flex items-center gap-2 px-5 py-2 border-b border-border/40 bg-secondary/[0.04] shrink-0"
           >
-            <IconLock class="size-3 text-amber-400/50 shrink-0" />
+            <IconLock class="size-3 text-muted-foreground/50 shrink-0" />
             <span class="text-xs text-muted-foreground/70">
-              Free plan ·
-              <span class="tabular-nums font-medium text-muted-foreground">{{ stats.total }}</span> / {{ store.FREE_LIMIT }} achievements
+              <span class="tabular-nums font-medium text-muted-foreground">{{ achievementQuota.used }}</span> / {{ achievementQuota.limit }} achievements
             </span>
             <RouterLink
               to="/billing"
-              class="ml-auto text-xs font-medium text-amber-400/70 hover:text-amber-400 transition-colors"
+              class="ml-auto text-xs font-medium text-muted-foreground/60 hover:text-foreground transition-colors"
             >
               Upgrade →
             </RouterLink>

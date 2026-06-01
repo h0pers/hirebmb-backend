@@ -4,9 +4,9 @@ import { api } from '@/app/lib/api'
 
 export const useBillingStore = defineStore('billing', () => {
   const subscription = ref(null)
-  const products = ref([])
+  const plans = ref([])
   const loadingSubscription = ref(false)
-  const loadingProducts = ref(false)
+  const loadingPlans = ref(false)
   const error = ref(null)
 
   async function fetchSubscription() {
@@ -25,15 +25,16 @@ export const useBillingStore = defineStore('billing', () => {
     }
   }
 
-  async function fetchProducts() {
-    loadingProducts.value = true
+  async function fetchPlans({ isDefaultFree } = {}) {
+    loadingPlans.value = true
     try {
-      const data = await api.get('/payments/products/')
-      products.value = Array.isArray(data) ? data : (data.results ?? [])
+      const params = isDefaultFree !== undefined ? `?is_default_free=${isDefaultFree}` : ''
+      const data = await api.get(`/payments/plans/${params}`)
+      plans.value = Array.isArray(data) ? data : (data.results ?? [])
     } catch (e) {
       error.value = e
     } finally {
-      loadingProducts.value = false
+      loadingPlans.value = false
     }
   }
 
@@ -85,13 +86,13 @@ export const useBillingStore = defineStore('billing', () => {
 
   return {
     subscription,
-    products,
+    plans,
     loadingSubscription,
-    loadingProducts,
+    loadingPlans,
     error,
     isPremium,
     fetchSubscription,
-    fetchProducts,
+    fetchPlans,
     startCheckout,
     openPortal,
     cancelSubscription,

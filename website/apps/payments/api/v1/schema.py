@@ -9,7 +9,6 @@ from rest_framework import status
 
 from .serializers.checkout import CheckoutOutSerializer, CheckoutSerializer
 from .serializers.customer_portal import CustomerPortalOutSerializer
-from .serializers.products import ProductSerializer
 from .serializers.subscriptions import (
     CancelSubscriptionSerializer,
     PreviewSubscriptionSwitchOutSerializer,
@@ -26,15 +25,6 @@ _stripe_error = OpenApiResponse(
     description="Payment provider unavailable (Stripe error)"
 )
 _no_subscription = OpenApiResponse(description="No active subscription found")
-
-product_list_schema = extend_schema_view(
-    get=extend_schema(
-        summary="List products",
-        description="Returns all active products with their available prices.",
-        tags=_TAGS,
-        responses={status.HTTP_200_OK: ProductSerializer(many=True)},
-    )
-)
 
 checkout_schema = extend_schema_view(
     post=extend_schema(

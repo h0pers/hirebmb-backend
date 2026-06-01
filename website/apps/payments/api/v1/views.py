@@ -1,35 +1,36 @@
+from django.conf import settings
 from django.urls import reverse
 from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import NotFound
 from rest_framework.generics import GenericAPIView, ListAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from stripe import StripeError
 
-from apps.payments.exceptions import StripeAPIException
-from apps.payments.models import Product
 from apps.payments.services import (
     CheckoutData,
     CreateCustomerPortalDTO,
+    PlanService,
+    QuotaService,
     StripeCheckoutService,
     StripeCustomerPortalService,
     StripeCustomerService,
     StripeSubscriptionService,
 )
 
+from .filters import PlanFilter
 from .schema import (
     cancel_subscription_schema,
     checkout_schema,
     current_subscription_schema,
     customer_portal_schema,
-    product_list_schema,
     renew_subscription_schema,
     switch_subscription_preview_schema,
     switch_subscription_schema,
 )
 from .serializers.checkout import CheckoutOutSerializer, CheckoutSerializer
 from .serializers.customer_portal import CustomerPortalOutSerializer
-from .serializers.products import ProductSerializer
+from .serializers.plan import PlanSerializer
 from .serializers.subscriptions import (
     CancelSubscriptionSerializer,
     PreviewSubscriptionSwitchOutSerializer,
@@ -39,28 +40,30 @@ from .serializers.subscriptions import (
     SubscriptionSwitchOutSerializer,
     SubscriptionSwitchSerializer,
 )
+from .serializers.usage import QuotaSnapshotSerializer
 
 
-class StripeAPIView(GenericAPIView):
-    """Base view for endpoints that talk to Stripe."""
-
-    def handle_exception(self, exc):
-        if isinstance(exc, StripeError):
-            exc = StripeAPIException()
-        return super().handle_exception(exc)
+def _absolute_url_from_setting(request, setting_name: str) -> str:
+    return request.build_absolute_uri(reverse(getattr(settings, setting_name)))
 
 
-@product_list_schema
-class ProductListView(ListAPIView):
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def user_quotas(request):
+    """Return the authenticated user's quota snapshot."""
+    snapshot = QuotaService.snapshot(request.user)
+    return Response(QuotaSnapshotSerializer(snapshot).data)
+
+
+class PlanListView(ListAPIView):
     permission_classes = [AllowAny]
-    serializer_class = ProductSerializer
-    queryset = Product.active_objects.prefetch_related(
-        "prices", "productfeature_set__feature"
-    )
+    serializer_class = PlanSerializer
+    queryset = PlanService.list_public_with_pricing()
+    filterset_class = PlanFilter
 
 
 @checkout_schema
-class CheckoutView(StripeAPIView):
+class CheckoutView(GenericAPIView):
     serializer_class = CheckoutSerializer
     permission_classes = [IsAuthenticated]
 
@@ -73,8 +76,12 @@ class CheckoutView(StripeAPIView):
                 user=request.user,
                 price=serializer.validated_data["price_id"],
                 stripe_customer=serializer.validated_data["stripe_customer"],
-                cancel_url=request.build_absolute_uri(reverse("tracker:billing")),
-                success_url=request.build_absolute_uri(reverse("tracker:billing")),
+                cancel_url=_absolute_url_from_setting(
+                    request, "PAYMENTS_CHECKOUT_CANCEL_URL_NAME"
+                ),
+                success_url=_absolute_url_from_setting(
+                    request, "PAYMENTS_CHECKOUT_SUCCESS_URL_NAME"
+                ),
             )
         )
         out_serializer = CheckoutOutSerializer({"checkout_url": checkout_session.url})
@@ -82,13 +89,15 @@ class CheckoutView(StripeAPIView):
 
 
 @customer_portal_schema
-class CustomerPortalView(StripeAPIView):
+class CustomerPortalView(GenericAPIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
         dto = CreateCustomerPortalDTO(
             user=request.user,
-            return_url=request.build_absolute_uri(reverse("tracker:billing")),
+            return_url=_absolute_url_from_setting(
+                request, "PAYMENTS_CUSTOMER_PORTAL_RETURN_URL_NAME"
+            ),
         )
         portal_session = StripeCustomerPortalService.create_customer_portal_session(dto)
         out_serializer = CustomerPortalOutSerializer({"portal_url": portal_session.url})
@@ -96,7 +105,7 @@ class CustomerPortalView(StripeAPIView):
 
 
 @cancel_subscription_schema
-class CancelSubscriptionView(StripeAPIView):
+class CancelSubscriptionView(GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = CancelSubscriptionSerializer
 
@@ -110,7 +119,7 @@ class CancelSubscriptionView(StripeAPIView):
 
 
 @switch_subscription_schema
-class SwitchSubscriptionView(StripeAPIView):
+class SwitchSubscriptionView(GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = SubscriptionSwitchSerializer
 
@@ -128,7 +137,7 @@ class SwitchSubscriptionView(StripeAPIView):
 
 
 @switch_subscription_preview_schema
-class SwitchSubscriptionPreviewView(StripeAPIView):
+class SwitchSubscriptionPreviewView(GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = PreviewSubscriptionSwitchSerializer
 
@@ -145,7 +154,7 @@ class SwitchSubscriptionPreviewView(StripeAPIView):
 
 
 @current_subscription_schema
-class CurrentSubscriptionView(StripeAPIView):
+class CurrentSubscriptionView(GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = SubscriptionSerializer
 
@@ -159,7 +168,7 @@ class CurrentSubscriptionView(StripeAPIView):
 
 
 @renew_subscription_schema
-class RenewSubscriptionView(StripeAPIView):
+class RenewSubscriptionView(GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = RenewSubscriptionSerializer
 

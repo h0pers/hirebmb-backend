@@ -576,119 +576,101 @@
           <div id="pricing-toggle" class="shrink-0"></div>
         </div>
 
-        <div class="grid {% if products|length == 0 %}md:grid-cols-1{% elif products|length == 1 %}md:grid-cols-2{% else %}md:grid-cols-3{% endif %} gap-6 max-w-4xl mx-auto">
+        <div class="grid {% if plans|length == 1 %}md:grid-cols-1{% elif plans|length == 2 %}md:grid-cols-2{% else %}md:grid-cols-3{% endif %} gap-6 max-w-4xl mx-auto">
 
-          <!-- Free plan -->
-          <div class="bg-card border border-border rounded-xl p-7 flex flex-col">
-            <div class="text-sm font-medium text-muted-foreground mb-4">Free</div>
-            <div class="text-4xl font-bold mb-1">0$</div>
-            <div class="text-sm text-muted-foreground mb-8">forever</div>
-            <ul class="space-y-3 text-sm mb-8 flex-1" role="list">
-              <li class="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                Up to 20 achievements
-              </li>
-              <li class="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                Skill tracking
-              </li>
-              <li class="flex items-center gap-3">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                Career timeline
-              </li>
-              <li class="flex items-center gap-3 text-muted-foreground/40">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                Export to PDF / Markdown
-              </li>
-              <li class="flex items-center gap-3 text-muted-foreground/40">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                AI Career Advisor chat
-              </li>
-            </ul>
-            <a href="{% url 'tracker:signup' %}" class="btn btn-outline btn-md w-full justify-center mt-auto">
-              Get started free
-            </a>
-          </div>
+          {% for plan in plans %}
+            {% for product in plan.products %}
+            <div class="bg-card {% if product.is_popular %}border-2 border-brand{% else %}border border-border{% endif %} rounded-xl p-7 relative flex flex-col">
 
-          {% for product in products %}
-          <div class="bg-card {% if product.is_popular %}border-2 border-brand{% else %}border border-border{% endif %} rounded-xl p-7 relative flex flex-col">
-
-            {% if product.is_popular %}
-            <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-brand text-black text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap">
-              MOST POPULAR
-            </div>
-            {% endif %}
-
-            <div class="text-sm font-medium {% if product.is_popular %}text-brand{% else %}text-muted-foreground{% endif %} mb-4">
-              {{ product.name }}
-            </div>
-
-            <div class="flex items-baseline gap-1 mb-1">
-              <span class="text-4xl font-bold">
-                {% if product.monthly and product.annual %}
-                  <span class="monthly-content">{{ product.monthly.amount }}</span>
-                  <span class="annual-content">{{ product.annual.amount_per_month }}</span>
-                {% elif product.monthly %}
-                  {{ product.monthly.amount }}
-                {% elif product.annual %}
-                  {{ product.annual.amount_per_month }}
-                {% endif %}
-              </span>
-              <span class="text-muted-foreground text-sm">/month</span>
-            </div>
-            <div class="text-sm text-muted-foreground mb-1">
-              {% if product.monthly and product.annual %}
-                <span class="monthly-content">{{ product.monthly.billed_label }}</span>
-                <span class="annual-content">{{ product.annual.billed_label }}</span>
-              {% elif product.monthly %}
-                {{ product.monthly.billed_label }}
-              {% elif product.annual %}
-                {{ product.annual.billed_label }}
+              {% if product.is_popular %}
+              <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-brand text-black text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap">
+                MOST POPULAR
+              </div>
               {% endif %}
-            </div>
-            {% if product.monthly and product.annual %}
-              {% if product.monthly.trial_period_days %}<p class="trial-badge monthly-content mb-6">✦ {{ product.monthly.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
-              {% if product.annual.trial_period_days %}<p class="trial-badge annual-content mb-6">✦ {{ product.annual.trial_period_days }}-day free trial</p>{% endif %}
-            {% elif product.monthly %}
-              {% if product.monthly.trial_period_days %}<p class="trial-badge mb-6">✦ {{ product.monthly.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
-            {% elif product.annual %}
-              {% if product.annual.trial_period_days %}<p class="trial-badge mb-6">✦ {{ product.annual.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
-            {% else %}
-              <p class="mb-8"></p>
-            {% endif %}
 
-            {% if product.features %}
-            <ul class="space-y-3 text-sm mb-8 flex-1" role="list">
-              {% for feat in product.features %}
-              <li class="flex items-center gap-3 {% if not feat.is_included %}text-muted-foreground/40{% endif %}">
-                {% if feat.is_included %}
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                {% else %}
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <div class="text-sm font-medium {% if product.is_popular %}text-brand{% else %}text-muted-foreground{% endif %} mb-4">
+                {{ plan.name }}
+              </div>
+
+              <div class="flex items-baseline gap-1 mb-1">
+                <span class="text-4xl font-bold">
+                  {% if product.monthly_price and product.annual_price %}
+                    <span class="monthly-content">{{ product.monthly_price.amount }}</span>
+                    <span class="annual-content">{{ product.annual_price.amount_per_month }}</span>
+                  {% elif product.monthly_price %}
+                    {{ product.monthly_price.amount }}
+                  {% elif product.annual_price %}
+                    {{ product.annual_price.amount_per_month }}
+                  {% elif product.one_time_price %}
+                    {{ product.one_time_price.amount }}
+                  {% endif %}
+                </span>
+                {% if not product.one_time_price %}<span class="text-muted-foreground text-sm">/month</span>{% endif %}
+              </div>
+              <div class="text-sm text-muted-foreground mb-1">
+                {% if product.monthly_price and product.annual_price %}
+                  <span class="monthly-content">{{ product.monthly_price.billed_label }}</span>
+                  <span class="annual-content">{{ product.annual_price.billed_label }}</span>
+                {% elif product.monthly_price %}
+                  {{ product.monthly_price.billed_label }}
+                {% elif product.annual_price %}
+                  {{ product.annual_price.billed_label }}
+                {% elif product.one_time_price %}
+                  forever
                 {% endif %}
-                {{ feat.text }}
-              </li>
-              {% endfor %}
-            </ul>
-            {% endif %}
-
-            <a
-              href="{% url 'tracker:billing' %}"
-              class="{% if product.is_popular %}btn btn-primary{% else %}btn btn-outline{% endif %} btn-md w-full justify-center mt-auto"
-            >
-              {% if product.monthly and product.annual %}
-                <span class="monthly-content">{% if product.monthly.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}</span>
-                <span class="annual-content">{% if product.annual.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}</span>
-              {% elif product.monthly %}
-                {% if product.monthly.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}
-              {% elif product.annual %}
-                {% if product.annual.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}
+              </div>
+              {% if product.monthly_price and product.annual_price %}
+                {% if product.monthly_price.trial_period_days %}<p class="trial-badge monthly-content mb-6">✦ {{ product.monthly_price.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
+                {% if product.annual_price.trial_period_days %}<p class="trial-badge annual-content mb-6">✦ {{ product.annual_price.trial_period_days }}-day free trial</p>{% endif %}
+              {% elif product.monthly_price %}
+                {% if product.monthly_price.trial_period_days %}<p class="trial-badge mb-6">✦ {{ product.monthly_price.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
+              {% elif product.annual_price %}
+                {% if product.annual_price.trial_period_days %}<p class="trial-badge mb-6">✦ {{ product.annual_price.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
+              {% elif product.one_time_price %}
+                {% if product.one_time_price.trial_period_days %}<p class="trial-badge mb-6">✦ {{ product.one_time_price.trial_period_days }}-day free trial</p>{% else %}<p class="mb-8"></p>{% endif %}
               {% else %}
-                Subscribe
+                <p class="mb-8"></p>
               {% endif %}
-            </a>
 
-          </div>
+              {% if product.marketing_features %}
+              <ul class="space-y-3 text-sm mb-8 flex-1" role="list">
+                {% for feat in product.marketing_features %}
+                <li class="flex items-center gap-3 {% if not feat.is_included %}text-muted-foreground/40{% endif %}">
+                  {% if feat.is_included %}
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  {% else %}
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  {% endif %}
+                  {{ feat.text }}
+                </li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+
+              {% if plan.is_default_free %}
+              <a href="{% url 'tracker:signup' %}" class="btn btn-outline btn-md w-full justify-center mt-auto">
+                Get started free
+              </a>
+              {% else %}
+              <a
+                href="{% url 'tracker:billing' %}"
+                class="{% if product.is_popular %}btn btn-primary{% else %}btn btn-outline{% endif %} btn-md w-full justify-center mt-auto"
+              >
+                {% if product.monthly_price and product.annual_price %}
+                  <span class="monthly-content">{% if product.monthly_price.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}</span>
+                  <span class="annual-content">{% if product.annual_price.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}</span>
+                {% elif product.monthly_price %}
+                  {% if product.monthly_price.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}
+                {% elif product.annual_price %}
+                  {% if product.annual_price.trial_period_days %}Start free trial{% else %}Subscribe{% endif %}
+                {% else %}
+                  Subscribe
+                {% endif %}
+              </a>
+              {% endif %}
+
+            </div>
+            {% endfor %}
           {% endfor %}
 
         </div>
