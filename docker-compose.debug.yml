@@ -45,6 +45,18 @@ services:
       - postgres
       - redis
 
+  celery-beat:
+    image: backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - "DJANGO_ENV=development"
+    command: ["/celery.sh", "--beat"]
+    depends_on:
+      - postgres
+      - redis
+      - celery
+
   reverse-proxy:
     image: traefik:v3.6
     env_file: .env

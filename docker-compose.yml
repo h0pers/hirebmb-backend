@@ -68,6 +68,20 @@ services:
       - postgres
       - redis
 
+  celery-beat:
+    image: ghcr.io/h0pers/hirebmb:latest
+    env_file: .env
+    environment:
+      - "DJANGO_ENV=production"
+      - "DJANGO_ALLOWED_HOSTS=${MY_DOMAIN}"
+      - "DJANGO_CSRF_TRUSTED_ORIGINS=https://${MY_DOMAIN}"
+    restart: unless-stopped
+    command: [ "/celery.sh", "--beat" ]
+    depends_on:
+      - postgres
+      - redis
+      - celery
+
 volumes:
   postgres-data:
   staticfiles-data:

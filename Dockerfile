@@ -6,14 +6,21 @@ ENV UV_COMPILE_BYTECODE=1 \
     VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:$PATH"
 
-FROM base AS deps
+FROM base AS deps-base
 
 RUN apk --no-cache add python3-dev libpq-dev git
 
 COPY pyproject.toml uv.lock ./
 
+FROM deps-base AS deps
+
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project --no-dev
+
+FROM deps-base AS deps-dev
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project
 
 FROM base AS runtime
 
@@ -39,8 +46,6 @@ RUN apk add --no-cache \
         so:libpangoft2-1.0.so.0 && \
     adduser -s /bin/sh -D -u $USER_UID $USER
 
-COPY --from=deps /opt/venv /opt/venv
-
 WORKDIR $DJANGO_BASE_DIR
 
 COPY docker-entrypoint.sh /
@@ -59,6 +64,8 @@ EXPOSE $GUNICORN_PORT
 
 FROM runtime AS development
 
+COPY --from=deps-dev /opt/venv /opt/venv
+
 FROM node:22-alpine AS frontend-build
 
 WORKDIR /app/frontend
@@ -73,5 +80,7 @@ COPY website/templates/ /app/website/templates/
 RUN npm run build
 
 FROM runtime AS production
+
+COPY --from=deps /opt/venv /opt/venv
 
 COPY --chown=$USER:$USER --from=frontend-build /app/website/static/dist $DJANGO_BASE_DIR/static/dist/
