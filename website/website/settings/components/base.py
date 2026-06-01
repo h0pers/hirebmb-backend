@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "modelcluster",
     "taggit",
     # Third party apps
+    "django_celery_beat",
     "cachalot",
     "storages",
     "adrf",
@@ -115,6 +116,8 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     # `allauth` specific authentication methods, such as login by email
     "allauth.account.auth_backends.AuthenticationBackend",
+    # Contributes perms from user.plan.permissions to has_perm
+    "apps.payments.backends.PlanPermissionsBackend",
 ]
 
 

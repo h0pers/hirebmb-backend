@@ -20,6 +20,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "EXCEPTION_HANDLER": "apps.core.api.exception_handler.api_exception_handler",
     "PAGE_SIZE": 100,
     "DEFAULT_THROTTLE_RATES": {
         "ai_message": "120/hour",
