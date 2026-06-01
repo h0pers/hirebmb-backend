@@ -1,8 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from '@/app/lib/api'
-import { useAuthStore } from '@/app/stores/auth'
-import { Feature } from '@/app/lib/features'
+import { Metric, useQuotasStore } from '@/app/stores/quotas'
 
 const SECTION_PAGE_SIZE = 5
 const BULK_PAGE_SIZE = 25
@@ -21,10 +20,10 @@ export const useAchievementsStore = defineStore('achievements', () => {
   const availableTags = ref([])
   const stats = ref(null)
 
-  const FREE_LIMIT = 15
   const isLimitReached = computed(() => {
-    const auth = useAuthStore()
-    return !auth.hasFeature(Feature.CREATE_ACHIEVEMENT_UNLIMITED) && (stats.value?.total ?? 0) >= FREE_LIMIT
+    const quotas = useQuotasStore()
+    const q = quotas.get(Metric.ACHIEVEMENTS)
+    return q ? q.is_exhausted : false
   })
 
   // Generation counters prevent stale responses from overwriting newer fetches
@@ -134,6 +133,7 @@ export const useAchievementsStore = defineStore('achievements', () => {
     const key = created.career_event != null ? String(created.career_event) : 'unassigned'
     _ensureSection(key)
     sectionState.value[key].items.unshift(created)
+    useQuotasStore().fetch()
     return created
   }
 
@@ -162,6 +162,7 @@ export const useAchievementsStore = defineStore('achievements', () => {
         break
       }
     }
+    useQuotasStore().fetch()
   }
 
   async function reorder(key, ids) {
@@ -203,6 +204,7 @@ export const useAchievementsStore = defineStore('achievements', () => {
     for (const s of Object.values(sectionState.value)) {
       s.items = s.items.filter((a) => !deletedSet.has(a.id))
     }
+    if (deleteIds.length) useQuotasStore().fetch()
     return result
   }
 
@@ -228,7 +230,6 @@ export const useAchievementsStore = defineStore('achievements', () => {
     resetSection,
     resetAllSections,
     isLimitReached,
-    FREE_LIMIT,
     BULK_PAGE_SIZE,
   }
 })

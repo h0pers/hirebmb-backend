@@ -11,60 +11,62 @@ import {
   IconCreditCard,
   IconCalendar,
   IconArrowRight,
+  IconGauge,
 } from '@tabler/icons-vue'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
+import QuotaUsageCard from '@/components/QuotaUsageCard.vue'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { useBillingStore } from '@/app/stores/billing'
 import { useAuthStore } from '@/app/stores/auth'
+import { formatAmount, formatCents, formatInterval, formatDate } from '@/app/lib/billingFormat'
+import { useBillingQuotas } from '@/app/composables/useBillingQuotas'
+import { usePricingPlans } from '@/app/composables/usePricingPlans'
+import { usePlanSwitch } from '@/app/composables/usePlanSwitch'
 
 const billing = useBillingStore()
 const auth = useAuthStore()
 
+const { orderedQuotas, quotasLoading, fetchQuotas } = useBillingQuotas()
+const { sub, currentPriceId, userPlan, currentPlan, billingAnnual, hasAnnualPrices, pricingPlans, switchPlans } = usePricingPlans()
+
+const actionError = ref('')
+const actionLoading = ref('')
+
 onMounted(() => {
   billing.fetchSubscription()
-  billing.fetchProducts()
+  billing.fetchPlans({ isDefaultFree: false })
+  fetchQuotas()
 })
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-// Mirrors backend MONEY_FORMAT = "#,##0.##¤" — grouped thousands, trim trailing
-// zeros up to 2 decimals, currency symbol after the amount.
-function formatAmount(amount, currency) {
-  const code = (currency ?? 'USD').toUpperCase()
-  const number = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(Number(amount ?? 0))
-  const symbol =
-    new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: code,
-      currencyDisplay: 'narrowSymbol',
-    })
-      .formatToParts(0)
-      .find((p) => p.type === 'currency')?.value ?? code
-  return `${number}${symbol}`
+async function run(key, fn) {
+  actionLoading.value = key
+  actionError.value = ''
+  try {
+    await fn()
+  } catch (e) {
+    actionError.value = e.data?.detail ?? e.data?.non_field_errors?.[0] ?? 'Something went wrong.'
+  } finally {
+    actionLoading.value = ''
+  }
 }
 
-// Preview endpoint returns minor units (cents).
-function formatCents(cents, currency) {
-  return formatAmount(Number(cents ?? 0) / 100, currency)
-}
-
-function formatInterval(interval, intervalCount) {
-  return intervalCount === 1 ? `per ${interval}` : `every ${intervalCount} ${interval}s`
-}
-
-function formatDate(isoString) {
-  if (!isoString) return '-'
-  return new Date(isoString).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-}
+const {
+  switchAnnual,
+  hasSwitchAnnualPrices,
+  getDisplayPrice,
+  getSavingsPercent,
+  getSelectedPlanName,
+  selectedPrice,
+  preview,
+  previewLoading,
+  switchError,
+  selectForSwitch,
+  clearSwitch,
+  confirmSwitch,
+} = usePlanSwitch({ switchPlans, actionLoading })
 
 const periodProgress = computed(() => {
   const s = billing.subscription
@@ -84,150 +86,24 @@ const statusConfig = {
   unpaid: { label: 'Unpaid', class: 'bg-red-500/15 text-red-400 border-red-500/30' },
 }
 
-const sub = computed(() => billing.subscription)
-const currentPriceId = computed(() => sub.value?.price?.price_id ?? null)
-const currentProduct = computed(
-  () => billing.products.find((p) => (p.prices ?? []).some((pr) => pr.price_id === currentPriceId.value)) ?? null,
-)
-
-// ─── Billing period toggle (for unsubscribed pricing view) ────────────────────
-const billingAnnual = ref(true)
-
-const hasAnnualPrices = computed(() =>
-  billing.products.some((p) => (p.prices ?? []).some((pr) => pr.recurring_interval === 'year')),
-)
-
-// Plans enriched for the conversion pricing view
-const pricingProducts = computed(() =>
-  billing.products.map((product) => {
-    const prices = product.prices ?? []
-    const monthly = prices.find((p) => p.recurring_interval === 'month') ?? prices[0]
-    const annual = prices.find((p) => p.recurring_interval === 'year') ?? null
-    const display = billingAnnual.value && annual ? annual : monthly
-    const annualPerMonth = annual ? Number(annual.amount) / 12 : null
-
-    return {
-      ...product,
-      prices,
-      display,
-      monthly,
-      annual,
-      annualPerMonth,
-      isCurrent: prices.some((p) => p.price_id === currentPriceId.value),
-    }
-  }),
-)
-
-const switchProducts = computed(() =>
-  billing.products.map((product) => ({
-    ...product,
-    prices: product.prices ?? [],
-    isCurrent: (product.prices ?? []).some((p) => p.price_id === currentPriceId.value),
-  })),
-)
-
-// ─── Switch plan billing period (global) ─────────────────────────────────────
-const switchAnnual = ref(true)
-
-const hasSwitchAnnualPrices = computed(() =>
-  switchProducts.value.some((p) => p.prices.some((pr) => pr.recurring_interval === 'year')),
-)
-
-function getDisplayPrice(product) {
-  const period = switchAnnual.value ? 'year' : 'month'
-  return product.prices.find((p) => p.recurring_interval === period) ?? product.prices[0] ?? null
-}
-
-function getSavingsPercent(product) {
-  const monthly = product.prices.find((p) => p.recurring_interval === 'month')
-  const annual = product.prices.find((p) => p.recurring_interval === 'year')
-  if (!monthly || !annual) return 0
-  const monthlyAmount = Number(monthly.amount)
-  const annualPerMonth = Number(annual.amount) / 12
-  return Math.round(((monthlyAmount - annualPerMonth) / monthlyAmount) * 100)
-}
-
-function getSelectedProductName() {
-  if (!selectedPrice.value) return ''
-  return (
-    switchProducts.value.find((p) => p.prices.some((pr) => pr.price_id === selectedPrice.value?.price_id))?.name ?? ''
-  )
-}
-
-// ─── Actions ──────────────────────────────────────────────────────────────────
-const actionError = ref('')
-const actionLoading = ref('')
-
-async function run(key, fn) {
-  actionLoading.value = key
-  actionError.value = ''
-  try {
-    await fn()
-  } catch (e) {
-    actionError.value = e.data?.detail ?? e.data?.non_field_errors?.[0] ?? 'Something went wrong.'
-  } finally {
-    actionLoading.value = ''
-  }
-}
-
-// ─── Inline plan switch + preview ─────────────────────────────────────────────
-const selectedPrice = ref(null)
-const preview = ref(null)
-const previewLoading = ref(false)
-const switchError = ref('')
-
-async function selectForSwitch(price) {
-  if (selectedPrice.value?.price_id === price.price_id) {
-    clearSwitch()
-    return
-  }
-  selectedPrice.value = price
-  preview.value = null
-  switchError.value = ''
-  previewLoading.value = true
-  try {
-    preview.value = await billing.previewSwitch(price.price_id)
-  } catch (e) {
-    switchError.value = e.data?.detail ?? 'Could not load preview.'
-  } finally {
-    previewLoading.value = false
-  }
-}
-
-function clearSwitch() {
-  selectedPrice.value = null
-  preview.value = null
-  switchError.value = ''
-}
-
-async function confirmSwitch() {
-  actionLoading.value = 'switch'
-  switchError.value = ''
-  try {
-    const result = await billing.switchSubscription(selectedPrice.value.price_id)
-    if (result.client_secret) {
-      const { loadStripe } = await import('@stripe/stripe-js')
-      const stripe = await loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY)
-      if (!stripe) {
-        switchError.value = 'Payment provider failed to load. Check VITE_STRIPE_PUBLISHABLE_KEY.'
-        return
-      }
-      const { error } = await stripe.handleNextAction({ clientSecret: result.client_secret })
-      if (error) {
-        switchError.value = error.message ?? '3D Secure authentication failed.'
-        return
-      }
-      await billing.pollUntilActive()
-    } else {
-      await billing.fetchSubscription()
-    }
-    clearSwitch()
-  } catch (e) {
-    switchError.value = e.data?.detail ?? e.data?.non_field_errors?.[0] ?? e.message ?? 'Switch failed.'
-  } finally {
-    actionLoading.value = ''
-  }
-}
+const FAQ_ITEMS = [
+  {
+    q: 'Can I cancel anytime?',
+    a: 'Yes. Cancel at any time and your plan stays active until the end of the billing period. No questions asked.',
+  },
+  {
+    q: 'What happens when I switch plans?',
+    a: "Switching is immediate. Unused time on your current plan is credited and you're charged only the prorated difference.",
+  },
+  {
+    q: 'Will I get an invoice?',
+    a: 'Yes. All invoices are available in Manage Billing, powered by Stripe. You can download PDFs at any time.',
+  },
+  {
+    q: 'Is my payment info secure?',
+    a: 'Payments are processed by Stripe. We never store your card details on our servers.',
+  },
+]
 </script>
 
 <template>
@@ -238,20 +114,174 @@ async function confirmSwitch() {
 
       <ScrollArea class="flex-1 min-h-0">
         <div class="max-w-3xl mx-auto px-6 py-8 flex flex-col gap-10">
-          <!-- Loading -->
           <div
-            v-if="billing.loadingSubscription && billing.loadingProducts"
+            v-if="billing.loadingSubscription && billing.loadingPlans"
             class="flex items-center justify-center py-24"
           >
             <IconLoader2 class="size-6 animate-spin text-muted-foreground" />
           </div>
 
           <template v-else>
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- NOT SUBSCRIBED — conversion-focused pricing page            -->
-            <!-- ═══════════════════════════════════════════════════════════ -->
+            <section class="flex flex-col gap-3">
+              <h2 class="text-sm font-medium text-muted-foreground uppercase tracking-widest">Current plan</h2>
+
+              <div class="rounded-2xl border border-border bg-card/40 overflow-hidden">
+                <div class="p-4 sm:p-6 flex flex-col gap-5">
+                  <div class="flex items-start flex-wrap justify-between gap-3">
+                    <div class="flex flex-col gap-2">
+                      <div v-if="sub" class="flex items-center gap-2 flex-wrap">
+                        <span
+                          class="inline-flex items-center text-[11px] font-medium px-1.5 py-0.5 rounded border"
+                          :class="
+                            statusConfig[sub.status]?.class ?? 'bg-zinc-500/15 text-zinc-400 border-zinc-500/30'
+                          "
+                        >
+                          {{ statusConfig[sub.status]?.label ?? sub.status }}
+                        </span>
+                      </div>
+                      <p class="text-2xl font-bold tracking-tight">
+                        {{ userPlan?.name ?? sub?.plan?.name ?? 'Free' }}
+                      </p>
+                      <p v-if="sub" class="text-sm text-muted-foreground">
+                        <span class="text-foreground font-semibold text-lg">
+                          {{ sub.price ? formatAmount(sub.price.amount, sub.price.amount_currency) : '' }}
+                        </span>
+                        {{
+                          sub.price
+                            ? formatInterval(sub.price.recurring_interval, sub.price.recurring_interval_count)
+                            : ''
+                        }}
+                      </p>
+                      <p v-if="!sub" class="text-xs text-muted-foreground">
+                        {{ userPlan?.description ?? 'Free forever \xb7 No credit card required' }}
+                      </p>
+                    </div>
+
+                    <Button
+                      v-if="sub"
+                      variant="outline"
+                      size="sm"
+                      class="gap-1.5 w-full sm:w-auto"
+                      :disabled="actionLoading === 'portal'"
+                      @click="run('portal', billing.openPortal)"
+                    >
+                      <IconLoader2 v-if="actionLoading === 'portal'" class="size-4 animate-spin" />
+                      <IconExternalLink v-else class="size-4" />
+                      Manage billing
+                    </Button>
+                  </div>
+
+                  <ul v-if="currentPlan?.features?.length" class="flex flex-col gap-2">
+                    <li
+                      v-for="feat in currentPlan.features"
+                      :key="feat.text"
+                      class="flex items-start gap-2 text-xs"
+                    >
+                      <IconCheck v-if="feat.is_included" class="size-3.5 mt-0.5 shrink-0 text-emerald-400/80" />
+                      <IconX v-else class="size-3.5 mt-0.5 shrink-0 text-muted-foreground/40" />
+                      <span :class="feat.is_included ? 'text-muted-foreground' : 'text-muted-foreground/40'">
+                        {{ feat.text }}
+                      </span>
+                    </li>
+                  </ul>
+
+                  <div
+                    v-if="sub?.cancel_at_period_end"
+                    class="flex items-center gap-2 text-sm text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2.5"
+                  >
+                    <IconAlertTriangle class="size-4 shrink-0" />
+                    <span>
+                      Your subscription will cancel on
+                      <strong>{{ formatDate(sub.current_period_end) }}</strong
+                      >. You won't be charged again.
+                    </span>
+                  </div>
+
+                  <div v-if="actionError" class="flex items-center gap-2 text-sm text-destructive">
+                    <IconAlertCircle class="size-4 shrink-0" />
+                    {{ actionError }}
+                  </div>
+                </div>
+
+                <div
+                  v-if="orderedQuotas.length"
+                  class="border-t border-border/60 px-4 py-4 sm:px-6 sm:py-5 flex flex-col gap-4"
+                >
+                  <div class="flex items-center justify-between gap-3">
+                    <h3 class="text-[11px] font-medium text-muted-foreground/70 uppercase tracking-widest inline-flex items-center gap-2">
+                      <IconGauge class="size-3" />
+                      Usage this period
+                    </h3>
+                    <span v-if="quotasLoading" class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground/60">
+                      <IconLoader2 class="size-3 animate-spin" /> Refreshing
+                    </span>
+                  </div>
+                  <div class="grid sm:grid-cols-2 gap-x-8 gap-y-4">
+                    <QuotaUsageCard v-for="q in orderedQuotas" :key="q.metric" :quota="q" variant="row" />
+                  </div>
+                </div>
+
+                <div
+                  v-if="sub"
+                  class="border-t border-border/60 px-4 py-3 sm:px-6 sm:py-4 bg-secondary/10 flex flex-col gap-3"
+                >
+                  <div
+                    class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground"
+                  >
+                    <span class="flex items-center gap-1.5">
+                      <IconCalendar class="size-3.5" />
+                      Billing period
+                    </span>
+                    <span>{{ formatDate(sub.current_period_start) }} → {{ formatDate(sub.current_period_end) }}</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-secondary overflow-hidden">
+                    <div
+                      class="h-full rounded-full bg-primary transition-all"
+                      :style="{ width: periodProgress + '%' }"
+                    />
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-y-1 text-xs text-muted-foreground">
+                    <span>{{ periodProgress }}% through current period</span>
+                    <span v-if="!sub.cancel_at_period_end">Renews {{ formatDate(sub.current_period_end) }}</span>
+                  </div>
+                </div>
+
+                <div
+                  v-if="sub"
+                  class="border-t border-border/60 px-4 py-3 sm:px-6 flex flex-wrap items-center gap-2"
+                >
+                  <Button
+                    v-if="!sub.cancel_at_period_end"
+                    variant="ghost"
+                    size="sm"
+                    class="w-full sm:w-auto text-destructive hover:text-destructive hover:bg-destructive/10 gap-1.5"
+                    :disabled="!!actionLoading"
+                    @click="run('cancel', billing.cancelSubscription)"
+                  >
+                    <IconLoader2 v-if="actionLoading === 'cancel'" class="size-4 animate-spin" />
+                    Cancel subscription
+                  </Button>
+                  <Button
+                    v-else
+                    variant="ghost"
+                    size="sm"
+                    class="w-full sm:w-auto gap-1.5"
+                    :disabled="!!actionLoading"
+                    @click="run('renew', billing.renewSubscription)"
+                  >
+                    <IconLoader2 v-if="actionLoading === 'renew'" class="size-4 animate-spin" />
+                    <IconRefresh v-else class="size-4" />
+                    Resume subscription
+                  </Button>
+                  <span class="hidden sm:inline-flex items-center gap-1 text-xs text-muted-foreground/50 ml-auto">
+                    <IconCreditCard class="size-3.5" />
+                    Invoices and payment methods via Manage billing
+                  </span>
+                </div>
+              </div>
+            </section>
+
             <template v-if="!sub">
-              <!-- Header -->
               <div class="flex flex-col gap-1.5">
                 <h1 class="text-2xl font-bold tracking-tight">Upgrade your career</h1>
                 <p class="text-sm text-muted-foreground">
@@ -259,25 +289,23 @@ async function confirmSwitch() {
                 </p>
               </div>
 
-              <!-- Billing toggle + plans in one visual group -->
               <div class="flex flex-col gap-5">
-                <!-- Billing period toggle -->
                 <div v-if="hasAnnualPrices" class="flex items-center gap-3">
-                  <div class="relative flex bg-secondary/30 border border-border rounded-full p-1 text-sm select-none">
+                  <div class="relative grid grid-cols-2 bg-secondary/30 border border-border rounded-full p-1 text-sm select-none">
                     <div
                       class="absolute top-1 bottom-1 left-1 rounded-full bg-card border border-border shadow-xs transition-transform duration-200 ease-out"
                       style="width: calc(50% - 4px)"
                       :class="billingAnnual ? 'translate-x-full' : 'translate-x-0'"
                     />
                     <button
-                      class="relative z-10 flex-1 px-5 py-1.5 rounded-full font-medium transition-colors duration-200 cursor-pointer"
+                      class="relative z-10 px-5 py-1.5 rounded-full font-medium transition-colors duration-200 cursor-pointer"
                       :class="!billingAnnual ? 'text-foreground' : 'text-muted-foreground'"
                       @click="billingAnnual = false"
                     >
                       Monthly
                     </button>
                     <button
-                      class="relative z-10 flex-1 px-5 py-1.5 rounded-full font-medium transition-colors duration-200 cursor-pointer"
+                      class="relative z-10 px-5 py-1.5 rounded-full font-medium transition-colors duration-200 cursor-pointer"
                       :class="billingAnnual ? 'text-foreground' : 'text-muted-foreground'"
                       @click="billingAnnual = true"
                     >
@@ -286,68 +314,67 @@ async function confirmSwitch() {
                   </div>
                 </div>
 
-                <!-- Plan cards -->
-                <div v-if="billing.loadingProducts" class="flex items-center gap-2 text-sm text-muted-foreground">
+                <div v-if="billing.loadingPlans" class="flex items-center gap-2 text-sm text-muted-foreground">
                   <IconLoader2 class="size-4 animate-spin" /> Loading plans...
                 </div>
 
-                <p v-else-if="pricingProducts.length === 0" class="text-sm text-muted-foreground">
+                <p v-else-if="pricingPlans.length === 0" class="text-sm text-muted-foreground">
                   No plans available yet.
                 </p>
 
-                <div v-else class="grid gap-4" :class="pricingProducts.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'">
+                <div v-else class="grid gap-4" :class="pricingPlans.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'">
                   <div
-                    v-for="product in pricingProducts"
-                    :key="product.id"
+                    v-for="plan in pricingPlans"
+                    :key="plan.slug"
                     class="relative rounded-2xl border overflow-hidden flex flex-col"
                     :class="
-                      product.is_popular
+                      plan.is_popular
                         ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20 shadow-lg shadow-primary/5'
                         : 'border-border bg-card/40'
                     "
                   >
-                    <!-- Popular label -->
                     <div
-                      v-if="product.is_popular"
+                      v-if="plan.is_popular"
                       class="bg-primary text-primary-foreground text-[11px] font-semibold px-3 py-1.5 text-center tracking-widest uppercase"
                     >
                       Most popular
                     </div>
 
                     <div class="p-5 flex flex-col gap-5 flex-1">
-                      <!-- Plan name -->
-                      <p class="font-semibold text-base">{{ product.name }}</p>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <p class="font-semibold text-base">{{ plan.name }}</p>
+                      </div>
 
-                      <!-- Price -->
-                      <div v-if="product.display">
+                      <div v-if="plan.display">
                         <div class="flex items-baseline gap-1.5">
                           <span class="text-3xl font-bold tracking-tight">
                             {{
-                              billingAnnual && product.annualPerMonth
-                                ? formatAmount(product.annualPerMonth, product.display.amount_currency)
-                                : formatAmount(product.display.amount, product.display.amount_currency)
+                              plan.display.recurring_interval === 'year' && plan.annualPerMonth
+                                ? formatAmount(plan.annualPerMonth, plan.display.amount_currency)
+                                : formatAmount(plan.display.amount, plan.display.amount_currency)
                             }}
                           </span>
                           <span class="text-sm text-muted-foreground">/ month</span>
                         </div>
                         <p class="text-xs text-muted-foreground mt-1">
-                          <template v-if="billingAnnual && product.annual">
-                            Billed
-                            {{ formatAmount(product.annual.amount, product.annual.amount_currency) }} annually
+                          <template v-if="plan.display.recurring_interval === 'year'">
+                            Billed {{ formatAmount(plan.display.amount, plan.display.amount_currency) }} annually
                           </template>
                           <template v-else>Billed monthly &middot; Cancel anytime</template>
                         </p>
-                        <p v-if="product.display?.trial_period_days && auth.isTrialEligible" class="trial-badge mt-1.5">
-                          ✦ {{ product.display.trial_period_days }}-day free trial
+                        <p v-if="plan.savingsPercent > 0 && plan.display.recurring_interval === 'year'" class="text-xs text-emerald-400 mt-0.5 font-medium">
+                          Save {{ plan.savingsPercent }}% vs monthly
                         </p>
-                        <p v-if="product.description" class="text-xs text-muted-foreground mt-3 leading-snug">
-                          {{ product.description }}
+                        <p v-if="plan.display?.trial_period_days && auth.isTrialEligible" class="trial-badge mt-1.5">
+                          ✦ {{ plan.display.trial_period_days }}-day free trial
+                        </p>
+                        <p v-if="plan.description" class="text-xs text-muted-foreground mt-3 leading-snug">
+                          {{ plan.description }}
                         </p>
                       </div>
 
-                      <!-- Feature list -->
-                      <ul v-if="product.features?.length" class="flex flex-col gap-2.5">
-                        <li v-for="feat in product.features" :key="feat.text" class="flex items-start gap-2.5 text-sm">
+                      <ul v-if="plan.features?.length" class="flex flex-col gap-2.5">
+                        <li v-for="feat in plan.features" :key="feat.text" class="flex items-start gap-2.5 text-sm">
                           <IconCheck v-if="feat.is_included" class="size-4 mt-0.5 shrink-0 text-emerald-400/80" />
                           <IconX v-else class="size-4 mt-0.5 shrink-0 text-muted-foreground/40" />
                           <span :class="feat.is_included ? 'text-muted-foreground' : 'text-muted-foreground/40'">
@@ -356,25 +383,24 @@ async function confirmSwitch() {
                         </li>
                       </ul>
 
-                      <!-- CTA -->
                       <div class="mt-auto pt-1">
                         <Button
-                          v-if="product.display"
-                          :variant="product.is_popular ? 'default' : 'outline'"
+                          v-if="plan.display"
+                          :variant="plan.is_popular ? 'default' : 'outline'"
                           class="w-full"
                           :disabled="!!actionLoading"
                           @click="
-                            run('checkout_' + product.display.price_id, () =>
-                              billing.startCheckout(product.display.price_id),
+                            run('checkout_' + plan.display.price_id, () =>
+                              billing.startCheckout(plan.display.price_id),
                             )
                           "
                         >
                           <IconLoader2
-                            v-if="actionLoading === 'checkout_' + product.display.price_id"
+                            v-if="actionLoading === 'checkout_' + plan.display.price_id"
                             class="size-4 animate-spin mr-2"
                           />
                           {{
-                            product.display.trial_period_days && auth.isTrialEligible ? 'Start free trial' : 'Subscribe'
+                            plan.display.trial_period_days && auth.isTrialEligible ? 'Start free trial' : 'Subscribe'
                           }}
                         </Button>
                       </div>
@@ -383,7 +409,6 @@ async function confirmSwitch() {
                 </div>
               </div>
 
-              <!-- Trust signals -->
               <div class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
                 <span class="flex items-center gap-1.5">
                   <IconCheck class="size-3.5 text-emerald-400" />
@@ -400,144 +425,7 @@ async function confirmSwitch() {
               </div>
             </template>
 
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- SUBSCRIBED — current plan + switch                          -->
-            <!-- ═══════════════════════════════════════════════════════════ -->
             <template v-else>
-              <!-- Current plan -->
-              <section class="flex flex-col gap-3">
-                <h2 class="text-sm font-medium text-muted-foreground uppercase tracking-widest">Current plan</h2>
-
-                <div class="rounded-2xl border border-border bg-card/40 overflow-hidden">
-                  <div class="p-4 sm:p-6 flex flex-col gap-5">
-                    <div class="flex items-start flex-wrap justify-between gap-3">
-                      <div class="flex flex-col gap-2">
-                        <div class="flex items-center gap-2 flex-wrap">
-                          <span
-                            class="inline-flex items-center text-[11px] font-medium px-1.5 py-0.5 rounded border"
-                            :class="
-                              statusConfig[sub.status]?.class ?? 'bg-zinc-500/15 text-zinc-400 border-zinc-500/30'
-                            "
-                          >
-                            {{ statusConfig[sub.status]?.label ?? sub.status }}
-                          </span>
-                        </div>
-                        <p class="text-2xl font-bold tracking-tight">{{ sub.product?.name ?? 'Plan' }}</p>
-                        <p class="text-sm text-muted-foreground">
-                          <span class="text-foreground font-semibold text-lg">
-                            {{ sub.price ? formatAmount(sub.price.amount, sub.price.amount_currency) : '' }}
-                          </span>
-                          {{
-                            sub.price
-                              ? formatInterval(sub.price.recurring_interval, sub.price.recurring_interval_count)
-                              : ''
-                          }}
-                        </p>
-                      </div>
-
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        class="gap-1.5 w-full sm:w-auto"
-                        :disabled="actionLoading === 'portal'"
-                        @click="run('portal', billing.openPortal)"
-                      >
-                        <IconLoader2 v-if="actionLoading === 'portal'" class="size-4 animate-spin" />
-                        <IconExternalLink v-else class="size-4" />
-                        Manage billing
-                      </Button>
-                    </div>
-
-                    <!-- Feature list from product catalog -->
-                    <ul v-if="currentProduct?.features?.length" class="flex flex-col gap-2">
-                      <li
-                        v-for="feat in currentProduct.features"
-                        :key="feat.text"
-                        class="flex items-start gap-2 text-xs"
-                      >
-                        <IconCheck v-if="feat.is_included" class="size-3.5 mt-0.5 shrink-0 text-emerald-400/80" />
-                        <IconX v-else class="size-3.5 mt-0.5 shrink-0 text-muted-foreground/40" />
-                        <span :class="feat.is_included ? 'text-muted-foreground' : 'text-muted-foreground/40'">
-                          {{ feat.text }}
-                        </span>
-                      </li>
-                    </ul>
-
-                    <div
-                      v-if="sub.cancel_at_period_end"
-                      class="flex items-center gap-2 text-sm text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2.5"
-                    >
-                      <IconAlertTriangle class="size-4 shrink-0" />
-                      <span>
-                        Your subscription will cancel on
-                        <strong>{{ formatDate(sub.current_period_end) }}</strong
-                        >. You won't be charged again.
-                      </span>
-                    </div>
-
-                    <div v-if="actionError" class="flex items-center gap-2 text-sm text-destructive">
-                      <IconAlertCircle class="size-4 shrink-0" />
-                      {{ actionError }}
-                    </div>
-                  </div>
-
-                  <!-- Billing period progress -->
-                  <div class="border-t border-border/60 px-4 py-3 sm:px-6 sm:py-4 bg-secondary/10 flex flex-col gap-3">
-                    <div
-                      class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground"
-                    >
-                      <span class="flex items-center gap-1.5">
-                        <IconCalendar class="size-3.5" />
-                        Billing period
-                      </span>
-                      <span>{{ formatDate(sub.current_period_start) }} → {{ formatDate(sub.current_period_end) }}</span>
-                    </div>
-                    <div class="h-1.5 rounded-full bg-secondary overflow-hidden">
-                      <div
-                        class="h-full rounded-full bg-primary transition-all"
-                        :style="{ width: periodProgress + '%' }"
-                      />
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-y-1 text-xs text-muted-foreground">
-                      <span>{{ periodProgress }}% through current period</span>
-                      <span v-if="!sub.cancel_at_period_end">Renews {{ formatDate(sub.current_period_end) }}</span>
-                    </div>
-                  </div>
-
-                  <!-- Actions -->
-                  <div class="border-t border-border/60 px-4 py-3 sm:px-6 flex flex-wrap items-center gap-2">
-                    <Button
-                      v-if="!sub.cancel_at_period_end"
-                      variant="ghost"
-                      size="sm"
-                      class="w-full sm:w-auto text-destructive hover:text-destructive hover:bg-destructive/10 gap-1.5"
-                      :disabled="!!actionLoading"
-                      @click="run('cancel', billing.cancelSubscription)"
-                    >
-                      <IconLoader2 v-if="actionLoading === 'cancel'" class="size-4 animate-spin" />
-                      Cancel subscription
-                    </Button>
-                    <Button
-                      v-else
-                      variant="ghost"
-                      size="sm"
-                      class="w-full sm:w-auto gap-1.5"
-                      :disabled="!!actionLoading"
-                      @click="run('renew', billing.renewSubscription)"
-                    >
-                      <IconLoader2 v-if="actionLoading === 'renew'" class="size-4 animate-spin" />
-                      <IconRefresh v-else class="size-4" />
-                      Resume subscription
-                    </Button>
-                    <span class="hidden sm:inline-flex items-center gap-1 text-xs text-muted-foreground/50 ml-auto">
-                      <IconCreditCard class="size-3.5" />
-                      Invoices and payment methods via Manage billing
-                    </span>
-                  </div>
-                </div>
-              </section>
-
-              <!-- Switch plan -->
               <section class="flex flex-col gap-5">
                 <div class="flex items-center justify-between gap-3">
                   <h2 class="text-sm font-medium text-muted-foreground uppercase tracking-widest">Switch plan</h2>
@@ -570,88 +458,83 @@ async function confirmSwitch() {
                   </div>
                 </div>
 
-                <div v-if="billing.loadingProducts" class="flex items-center gap-2 text-sm text-muted-foreground">
+                <div v-if="billing.loadingPlans" class="flex items-center gap-2 text-sm text-muted-foreground">
                   <IconLoader2 class="size-4 animate-spin" /> Loading plans...
                 </div>
 
-                <p v-else-if="switchProducts.length === 0" class="text-sm text-muted-foreground">
+                <p v-else-if="switchPlans.length === 0" class="text-sm text-muted-foreground">
                   No other plans to switch to.
                 </p>
 
                 <template v-else>
-                  <!-- Plan cards -->
-                  <div class="grid gap-4" :class="switchProducts.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'">
+                  <div class="grid gap-4" :class="switchPlans.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'">
                     <div
-                      v-for="product in switchProducts"
-                      :key="product.id"
+                      v-for="plan in switchPlans"
+                      :key="plan.slug"
                       class="relative rounded-2xl border flex flex-col overflow-hidden transition-all duration-200"
                       :class="[
-                        product.isCurrent
+                        plan.isCurrent
                           ? 'border-primary/40 bg-primary/5'
-                          : selectedPrice && product.prices.some((p) => p.price_id === selectedPrice?.price_id)
+                          : selectedPrice && plan.prices.some((p) => p.price_id === selectedPrice?.price_id)
                             ? 'border-primary/50 bg-card/60 ring-1 ring-primary/20'
                             : 'border-border bg-card/40',
                       ]"
                     >
-                      <!-- Popular ribbon -->
                       <div
-                        v-if="product.is_popular && !product.isCurrent"
+                        v-if="plan.is_popular && !plan.isCurrent"
                         class="bg-primary text-primary-foreground text-[10px] font-semibold px-3 py-1 text-center tracking-widest uppercase"
                       >
                         Most popular
                       </div>
 
                       <div class="p-5 flex flex-col gap-4 flex-1">
-                        <!-- Name + current badge -->
                         <div>
                           <div class="flex items-center gap-2">
-                            <p class="font-semibold text-base">{{ product.name }}</p>
+                            <p class="font-semibold text-base">{{ plan.name }}</p>
                             <span
-                              v-if="product.isCurrent"
+                              v-if="plan.isCurrent"
                               class="inline-flex items-center gap-1 text-[11px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-full"
                             >
                               <IconCheck class="size-3" /> Your plan
                             </span>
                           </div>
-                          <p v-if="product.description" class="text-xs text-muted-foreground mt-1">
-                            {{ product.description }}
+                          <p v-if="plan.description" class="text-xs text-muted-foreground mt-1">
+                            {{ plan.description }}
                           </p>
                         </div>
 
-                        <!-- Price -->
-                        <div v-if="getDisplayPrice(product)">
+                        <div v-if="getDisplayPrice(plan)">
                           <div class="flex items-baseline gap-1.5">
                             <span class="text-3xl font-bold tracking-tight">
                               {{
                                 formatAmount(
-                                  getDisplayPrice(product).amount,
-                                  getDisplayPrice(product).amount_currency,
+                                  getDisplayPrice(plan).amount,
+                                  getDisplayPrice(plan).amount_currency,
                                 )
                               }}
                             </span>
                             <span class="text-sm text-muted-foreground">
-                              / {{ getDisplayPrice(product).recurring_interval }}
+                              / {{ getDisplayPrice(plan).recurring_interval }}
                             </span>
                           </div>
                           <p
                             v-if="
-                              getDisplayPrice(product).recurring_interval === 'year' && getSavingsPercent(product) > 0
+                              getDisplayPrice(plan).recurring_interval === 'year' && getSavingsPercent(plan) > 0
                             "
                             class="text-xs text-emerald-400 mt-0.5"
                           >
                             ≈
                             {{
                               formatAmount(
-                                Number(getDisplayPrice(product).amount) / 12,
-                                getDisplayPrice(product).amount_currency,
+                                Number(getDisplayPrice(plan).amount) / 12,
+                                getDisplayPrice(plan).amount_currency,
                               )
-                            }}/mo &middot; Save {{ getSavingsPercent(product) }}%
+                            }}/mo &middot; Save {{ getSavingsPercent(plan) }}%
                           </p>
                         </div>
 
-                        <!-- Features -->
-                        <ul v-if="product.features?.length" class="flex flex-col gap-2 flex-1">
-                          <li v-for="feat in product.features" :key="feat.text" class="flex items-start gap-2 text-xs">
+                        <ul v-if="plan.features?.length" class="flex flex-col gap-2 flex-1">
+                          <li v-for="feat in plan.features" :key="feat.text" class="flex items-start gap-2 text-xs">
                             <IconCheck v-if="feat.is_included" class="size-3.5 mt-0.5 shrink-0 text-emerald-400/80" />
                             <IconX v-else class="size-3.5 mt-0.5 shrink-0 text-muted-foreground/40" />
                             <span :class="feat.is_included ? 'text-muted-foreground' : 'text-muted-foreground/40'">
@@ -660,10 +543,9 @@ async function confirmSwitch() {
                           </li>
                         </ul>
 
-                        <!-- CTA -->
                         <div class="mt-auto pt-1">
                           <Button
-                            v-if="product.isCurrent && getDisplayPrice(product)?.price_id === currentPriceId"
+                            v-if="plan.isCurrent && getDisplayPrice(plan)?.price_id === currentPriceId"
                             variant="outline"
                             size="sm"
                             class="w-full"
@@ -672,7 +554,7 @@ async function confirmSwitch() {
                             <IconCheck class="size-3.5 mr-1.5" /> Current plan
                           </Button>
                           <Button
-                            v-else-if="selectedPrice?.price_id === getDisplayPrice(product)?.price_id"
+                            v-else-if="selectedPrice?.price_id === getDisplayPrice(plan)?.price_id"
                             variant="outline"
                             size="sm"
                             class="w-full gap-1.5"
@@ -682,17 +564,17 @@ async function confirmSwitch() {
                           </Button>
                           <Button
                             v-else
-                            :variant="product.is_popular && !product.isCurrent ? 'default' : 'outline'"
+                            :variant="plan.is_popular && !plan.isCurrent ? 'default' : 'outline'"
                             size="sm"
                             class="w-full gap-1.5"
-                            :disabled="previewLoading && selectedPrice?.price_id !== getDisplayPrice(product)?.price_id"
-                            @click="selectForSwitch(getDisplayPrice(product))"
+                            :disabled="previewLoading && selectedPrice?.price_id !== getDisplayPrice(plan)?.price_id"
+                            @click="selectForSwitch(getDisplayPrice(plan))"
                           >
                             <IconLoader2
-                              v-if="previewLoading && selectedPrice?.price_id === getDisplayPrice(product)?.price_id"
+                              v-if="previewLoading && selectedPrice?.price_id === getDisplayPrice(plan)?.price_id"
                               class="size-4 animate-spin"
                             />
-                            Switch to {{ product.name }}
+                            Switch to {{ plan.name }}
                             <IconArrowRight v-if="!previewLoading" class="size-3.5" />
                           </Button>
                         </div>
@@ -700,7 +582,6 @@ async function confirmSwitch() {
                     </div>
                   </div>
 
-                  <!-- Confirmation panel — slides in when a price is selected -->
                   <Transition
                     enter-active-class="transition-all duration-300 ease-out"
                     enter-from-class="opacity-0 -translate-y-1"
@@ -712,7 +593,7 @@ async function confirmSwitch() {
                     <div v-if="selectedPrice" class="rounded-2xl border border-primary/25 bg-primary/5 overflow-hidden">
                       <div class="px-5 py-4 border-b border-primary/10 flex items-center justify-between gap-3">
                         <div>
-                          <p class="text-sm font-semibold">Switch to {{ getSelectedProductName() }}</p>
+                          <p class="text-sm font-semibold">Switch to {{ getSelectedPlanName() }}</p>
                           <p class="text-xs text-muted-foreground mt-0.5">
                             {{ formatAmount(selectedPrice.amount, selectedPrice.amount_currency) }}
                             {{
@@ -781,31 +662,11 @@ async function confirmSwitch() {
               </section>
             </template>
 
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- FAQ                                                         -->
-            <!-- ═══════════════════════════════════════════════════════════ -->
             <section class="flex flex-col gap-4 pb-4">
               <h2 class="text-sm font-medium text-muted-foreground uppercase tracking-widest">Common questions</h2>
               <div class="grid gap-4 sm:grid-cols-2">
                 <div
-                  v-for="faq in [
-                    {
-                      q: 'Can I cancel anytime?',
-                      a: 'Yes. Cancel at any time and your plan stays active until the end of the billing period. No questions asked.',
-                    },
-                    {
-                      q: 'What happens when I switch plans?',
-                      a: 'Switching is immediate. Unused time on your current plan is credited and you\'re charged only the prorated difference.',
-                    },
-                    {
-                      q: 'Will I get an invoice?',
-                      a: 'Yes. All invoices are available in Manage Billing, powered by Stripe. You can download PDFs at any time.',
-                    },
-                    {
-                      q: 'Is my payment info secure?',
-                      a: 'Payments are processed by Stripe. We never store your card details on our servers.',
-                    },
-                  ]"
+                  v-for="faq in FAQ_ITEMS"
                   :key="faq.q"
                   class="rounded-xl border border-border bg-card/20 p-4"
                 >

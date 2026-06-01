@@ -17,14 +17,18 @@ import {
 } from '@tabler/icons-vue'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import QuotaBanner from '@/components/QuotaBanner.vue'
 import { api } from '@/app/lib/api.js'
 import { fmtDate } from '@/app/lib/date.js'
 import { useAuthStore } from '@/app/stores/auth'
+import { Metric, useQuotasStore } from '@/app/stores/quotas'
 import { Feature } from '@/app/lib/features.js'
 
 const auth = useAuthStore()
 const router = useRouter()
-const canParseCV = computed(() => auth.hasFeature(Feature.PARSE_CV))
+const quotas = useQuotasStore()
+const canParseCV = computed(() => auth.hasFeature(Feature.IMPORT_CV))
+const cvQuota = computed(() => quotas.get(Metric.CV_IMPORTS))
 
 const props = defineProps({
   open: { type: Boolean, required: true },
@@ -216,6 +220,7 @@ async function importSelected() {
     importedCount.value = result.imported
     step.value = 'done'
     emit('imported')
+    quotas.fetch()
   } catch (e) {
     error.value = e.data?.detail ?? 'Import failed. Please try again.'
   } finally {
@@ -237,6 +242,7 @@ async function importSelected() {
       <!-- Upload step -->
       <template v-if="step === 'upload'">
         <div class="flex-1 flex flex-col px-6 py-6 gap-6 relative overflow-hidden">
+          <QuotaBanner v-if="canParseCV && cvQuota && !cvQuota.is_unlimited" :quota="cvQuota" threshold="warning" />
           <div
             ref="dropZoneRef"
             class="group relative flex flex-col items-center justify-center gap-3 border-2 border-dashed rounded-xl p-10 transition-colors cursor-pointer"
@@ -310,7 +316,11 @@ async function importSelected() {
         </div>
 
         <div class="px-6 pb-6 flex gap-2">
-          <Button class="flex-1" :disabled="!file || loading || !canParseCV" @click="upload">
+          <Button
+            class="flex-1"
+            :disabled="!file || loading || !canParseCV || cvQuota?.is_exhausted"
+            @click="upload"
+          >
             <IconLoader2 v-if="loading" class="size-4 animate-spin mr-2" />
             {{ loading ? 'Parsing CV…' : 'Parse CV' }}
           </Button>

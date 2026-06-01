@@ -13,6 +13,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils'
 import { useTimelineStore } from '@/app/stores/timeline'
 import { useAchievementsStore } from '@/app/stores/achievements'
+import { Metric, useQuotasStore } from '@/app/stores/quotas'
+import QuotaBanner from '@/components/QuotaBanner.vue'
 
 const df = new DateFormatter('en-US', { dateStyle: 'long' })
 
@@ -32,6 +34,8 @@ const emit = defineEmits(['update:open', 'save'])
 
 const timeline = useTimelineStore()
 const achievements = useAchievementsStore()
+const quotas = useQuotasStore()
+const achievementQuota = computed(() => quotas.get(Metric.ACHIEVEMENTS))
 const formDisabled = computed(() => isNew.value && achievements.isLimitReached)
 
 // Writable computed so reka-ui's DialogRoot can close directly via v-model
@@ -336,13 +340,8 @@ function saveBulk() {
         </div>
       </div>
 
-      <div v-if="isNew && achievements.isLimitReached" class="px-6 pt-3 pb-3 shrink-0">
-        <div class="flex items-center justify-between rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-400">
-          <span>Free plan limit reached ({{ achievements.FREE_LIMIT }} achievements)</span>
-          <RouterLink to="/billing" class="font-medium underline underline-offset-2 hover:text-amber-300 transition-colors">
-            Upgrade
-          </RouterLink>
-        </div>
+      <div v-if="isNew && achievementQuota && !achievementQuota.is_unlimited" class="px-6 pt-3 shrink-0">
+        <QuotaBanner :quota="achievementQuota" threshold="warning" />
       </div>
       <div class="px-6 py-4 border-t border-border flex items-center gap-2 shrink-0">
         <Button class="flex-1" :disabled="isNew && achievements.isLimitReached" @click="save">
