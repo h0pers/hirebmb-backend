@@ -1,6 +1,5 @@
 import asyncio
 
-import posthog
 from adrf.views import APIView as AsyncAPIView
 from rest_framework import status
 from rest_framework.decorators import action
@@ -21,10 +20,12 @@ from apps.core.sse import (
     sse_error,
     sse_meta,
 )
-from apps.payments.api.v1.permissions import (
-    AchievementQuotaPermission,
+from apps.payments.services import QuotaService
+from apps.tracker.api.permissions import (
+    CanCreateAchievement,
+    CanCreateCareerEvent,
     CanGenerateReport,
-    CanParseCV,
+    CanImportCV,
     CanUploadDocuments,
     CanViewAnalyticsComparison,
     CanViewAnalyticsOverview,
@@ -32,6 +33,7 @@ from apps.payments.api.v1.permissions import (
     CanViewAnalyticsSkills,
     CanViewAnalyticsTimeline,
 )
+from apps.tracker.api.throttling import CVParseThrottle
 from apps.tracker.api.v1.filters import AchievementFilterSet, CareerEventFilterSet
 from apps.tracker.api.v1.schema import (
     achievement_document_schema,
@@ -69,13 +71,13 @@ from apps.tracker.api.v1.serializers import (
     TimelineAnalyticsSerializer,
     UpdateAchievementDocumentSerializer,
 )
-from apps.tracker.api.v1.throttles import CVParseThrottle
 from apps.tracker.models import (
     Achievement,
     AchievementDocument,
     AchievementLink,
     Report,
 )
+from apps.tracker.quotas import TrackerMetric
 from apps.tracker.services import (
     BATCH_UPDATE_FIELDS,
     AchievementBatchDTO,
@@ -89,6 +91,7 @@ from apps.tracker.services import (
     TrackerAnalyticService,
 )
 from apps.tracker.tasks import REPORT_CHANNEL, generate_report_snapshot
+from apps.tracker.tracking import track_achievement_created, track_report_generated
 
 
 @achievement_schema
@@ -97,7 +100,7 @@ class AchievementViewSet(ModelViewSet):
 
     def get_permissions(self):
         if self.action == "create":
-            return [IsAuthenticated(), AchievementQuotaPermission()]
+            return [IsAuthenticated(), CanCreateAchievement()]
         return [IsAuthenticated()]
 
     def get_queryset(self):
@@ -120,12 +123,13 @@ class AchievementViewSet(ModelViewSet):
         return AchievementSerializer
 
     def perform_create(self, serializer):
-        achievement = serializer.save()
-        posthog.capture(
-            "achievement_created",
-            distinct_id=str(self.request.user.pk),
-            properties={"type": achievement.type},
+        QuotaService.check_total(
+            self.request.user,
+            TrackerMetric.ACHIEVEMENTS,
+            self.request.user.tracker_achievements.count(),
         )
+        achievement = serializer.save()
+        track_achievement_created(self.request.user, achievement)
 
     @action(detail=False, methods=["post"], url_path="batch")
     def batch(self, request):
@@ -250,11 +254,23 @@ class AchievementDocumentViewSet(ModelViewSet):
 @career_event_schema
 class CareerEventViewSet(ModelViewSet):
     serializer_class = CareerEventSerializer
-    permission_classes = [IsAuthenticated]
     filterset_class = CareerEventFilterSet
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [IsAuthenticated(), CanCreateCareerEvent()]
+        return [IsAuthenticated()]
 
     def get_queryset(self):
         return self.request.user.career_events.all()
+
+    def perform_create(self, serializer):
+        QuotaService.check_total(
+            self.request.user,
+            TrackerMetric.CAREER_EVENTS,
+            self.request.user.career_events.count(),
+        )
+        serializer.save()
 
 
 class AnalyticsOverviewView(APIView):
@@ -340,8 +356,9 @@ class ReportViewSet(ModelViewSet):
         return ReportSerializer
 
     def perform_create(self, serializer):
+        QuotaService.check_and_consume(self.request.user, TrackerMetric.REPORTS)
         report = serializer.save(status=Report.Status.GENERATING)
-        posthog.capture("report_generated", distinct_id=str(self.request.user.pk))
+        track_report_generated(self.request.user)
         generate_report_snapshot.delay(report_id=str(report.pk))
 
     @action(detail=True, methods=["post"], url_path="regenerate")
@@ -403,7 +420,7 @@ class ReportStreamView(AsyncAPIView):
 
 
 class CVParseView(AsyncAPIView):
-    permission_classes = [IsAuthenticated, CanParseCV]
+    permission_classes = [IsAuthenticated, CanImportCV]
     throttle_classes = [CVParseThrottle]
     parser_classes = [MultiPartParser]
 
@@ -418,11 +435,12 @@ class CVParseView(AsyncAPIView):
 
 
 class CVImportView(APIView):
-    permission_classes = [IsAuthenticated, CanParseCV, AchievementQuotaPermission]
+    permission_classes = [IsAuthenticated, CanImportCV]
 
     def post(self, request):
         serializer = CVParseResultSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        QuotaService.check_and_consume(request.user, TrackerMetric.CV_IMPORTS)
 
         result = CVParseResultDTO.model_validate(serializer.validated_data)
         imported = CVImportService.import_cv(user=request.user, result=result)
