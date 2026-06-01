@@ -1,0 +1,168 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block content %}
+  {{ block.super }}
+  {% if quota_snapshot %}
+    <style>
+      .quota-table { width:100%; border-collapse:collapse; }
+      .quota-table th { background:#f7f7f7; text-align:left; padding:8px 10px; font-weight:600; }
+      .quota-table td { padding:10px; vertical-align:top; border-top:1px solid #eee; }
+      .quota-table tr.quota-row-collapsed td { vertical-align:middle; }
+      .quota-progress { display:flex; align-items:center; gap:8px; }
+      .quota-progress-track { flex:1; height:8px; background:#eee; border-radius:4px; overflow:hidden; min-width:100px; }
+      .quota-progress-fill { height:100%; }
+      .quota-fill-ok { background:#2ecc71; }
+      .quota-fill-warn { background:#e67e22; }
+      .quota-fill-full { background:#c0392b; }
+      .quota-badge { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:3px; background:#f1c40f; color:#000; font-size:0.75em; vertical-align:middle; }
+      .quota-muted { color:#666; }
+      .quota-details summary { cursor:pointer; color:#417690; font-size:0.85em; padding:4px 0; list-style:none; }
+      .quota-details summary::-webkit-details-marker { display:none; }
+      .quota-details summary::before { content:"▸ "; }
+      .quota-details[open] summary::before { content:"▾ "; }
+      .quota-details-panel { margin-top:8px; padding:10px; background:#fafafa; border:1px solid #eee; border-radius:4px; }
+      .quota-field-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px 12px; margin-bottom:8px; }
+      .quota-field-grid label { display:block; font-size:0.8em; color:#555; margin-bottom:2px; }
+      .quota-field-grid input, .quota-field-grid select { box-sizing:border-box; max-width:100%; }
+      .quota-actions { display:flex; gap:6px; flex-wrap:wrap; }
+      .quota-inline-form { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+      .quota-inline-form input[type="number"] { width:90px; }
+      .quota-footer { margin-top:1em; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+      button.quota-delete-button { background:#ba2121; color:#fff; border:none; }
+      button.quota-delete-button:hover, button.quota-delete-button:focus { background:#a41515; }
+      input.quota-delete-button { background:#ba2121; color:#fff; border:none; }
+      input.quota-delete-button:hover, input.quota-delete-button:focus { background:#a41515; }
+    </style>
+    <div id="quota-section" class="module" style="margin-top:1.5em;clear:both;">
+      <h2>{% trans "Quotas" %}</h2>
+      <div style="padding: 0 1em 1em;">
+        <form method="post" action="{{ quota_save_all_url }}" novalidate>
+          {% csrf_token %}
+          <table class="quota-table">
+            <thead>
+              <tr>
+                <th>{% trans "Metric" %}</th>
+                <th>{% trans "Period" %}</th>
+                <th>{% trans "Usage" %}</th>
+                <th>{% trans "Next reset" %}</th>
+                <th>{% trans "Actions" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in quota_metric_rows %}
+                {% with m=row.metric %}
+                  <tr class="quota-row-collapsed">
+                    <td>
+                      <strong>{{ m.metric_label }}</strong>
+                      {% if m.is_overridden %}
+                        <span class="quota-badge" title="{% if m.override_expires_at %}{% trans 'Expires' %} {{ m.override_expires_at }}{% else %}{% trans 'Permanent override' %}{% endif %}">
+                          {% trans "Override" %}
+                        </span>
+                      {% endif %}
+                      {% if row.is_live_total %}
+                        <div class="quota-muted" style="font-size:0.8em;margin-top:2px;">{% trans "Live count" %}</div>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if m.period_count != 1 %}{{ m.period_count }}× {% endif %}{{ m.period_label }}
+                    </td>
+                    <td>
+                      {% if m.is_unlimited %}
+                        <span class="quota-muted">{% trans "Unlimited" %}</span>
+                      {% elif m.is_blocked %}
+                        <span style="color:#c0392b;">{% trans "Blocked" %}</span>
+                      {% else %}
+                        <div class="quota-progress">
+                          <div class="quota-progress-track">
+                            <div class="quota-progress-fill {% if m.percent_used >= 100 %}quota-fill-full{% elif m.percent_used >= 80 %}quota-fill-warn{% else %}quota-fill-ok{% endif %}" style="width:{{ m.percent_used }}%;"></div>
+                          </div>
+                          <span>{{ m.used }} / {{ m.limit }}</span>
+                        </div>
+                      {% endif %}
+                      {% if not row.is_live_total %}
+                        <details class="quota-details" style="margin-top:6px;">
+                          <summary>{% trans "Set used count" %}</summary>
+                          <div class="quota-inline-form" style="margin-top:6px;">
+                            {{ row.usage_form.count }}
+                            <button type="submit" class="button"
+                                    formaction="{{ row.usage_set_url }}" formmethod="post">
+                              {% trans "Set" %}
+                            </button>
+                          </div>
+                        </details>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if m.period_end %}
+                        {{ row.reset_form.reset_at }}
+                      {% else %}
+                        <span class="quota-muted">{% trans "Never" %}</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <div class="quota-actions">
+                        {% if row.resettable %}
+                          <button type="submit" class="button"
+                                  formaction="{{ row.reset_url }}" formmethod="post" formnovalidate>
+                            {% trans "Reset" %}
+                          </button>
+                        {% endif %}
+                      </div>
+                      <details class="quota-details" style="margin-top:6px;">
+                        <summary>
+                          {% if m.is_overridden %}{% trans "Edit override" %}{% else %}{% trans "Add override" %}{% endif %}
+                        </summary>
+                        <div class="quota-details-panel">
+                          <div class="quota-field-grid">
+                            <div>
+                              <label for="{{ row.override_form.limit.id_for_label }}">{% trans "Limit" %}</label>
+                              {{ row.override_form.limit }}
+                            </div>
+                            <div>
+                              <label for="{{ row.override_form.period_count.id_for_label }}">{% trans "× count" %}</label>
+                              {{ row.override_form.period_count }}
+                            </div>
+                            <div>
+                              <label for="{{ row.override_form.period.id_for_label }}">{% trans "Period" %}</label>
+                              {{ row.override_form.period }}
+                            </div>
+                            <div>
+                              <label>{% trans "Expires at (blank = permanent)" %}</label>
+                              {{ row.override_form.expires_at }}
+                            </div>
+                          </div>
+                          <div class="quota-actions">
+                            <button type="submit" class="button"
+                                    formaction="{{ row.override_save_url }}" formmethod="post">
+                              {% if m.is_overridden %}{% trans "Update" %}{% else %}{% trans "Apply" %}{% endif %}
+                            </button>
+                            {% if m.is_overridden %}
+                              <button type="submit" class="button quota-delete-button"
+                                      formaction="{{ row.override_clear_url }}" formmethod="post" formnovalidate
+                                      onclick="return confirm('{% trans 'Clear override for this metric?' %}');">
+                                {% trans "Clear" %}
+                              </button>
+                            {% endif %}
+                          </div>
+                        </div>
+                      </details>
+                    </td>
+                  </tr>
+                {% endwith %}
+              {% endfor %}
+            </tbody>
+          </table>
+          <div class="quota-footer">
+            <input type="submit" class="button default" value="{% trans 'Save next reset schedule' %}">
+            <input type="submit" class="button quota-delete-button"
+                   style="margin-left:auto;"
+                   value="{% trans 'Reset all quotas' %}"
+                   formaction="{{ quota_reset_all_url }}" formmethod="post" formnovalidate
+                   onclick="return confirm('{% trans 'Reset every resettable quota for this user?' %}');">
+          </div>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
