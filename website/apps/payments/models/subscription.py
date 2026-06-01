@@ -1,6 +1,5 @@
 from django.db import models
-from django.db.models import Q, QuerySet
-from django.db.models.manager import BaseManager
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimestampModel
@@ -9,23 +8,19 @@ from .customer import StripeCustomer
 from .price import Price
 
 
-class SubscriptionQuerySet(QuerySet):
-    @staticmethod
-    def _active_query(customer: StripeCustomer) -> Q:
-        return Q(
-            customer=customer,
-            status__in=[
-                Subscription.Status.TRIALING,
-                Subscription.Status.ACTIVE,
-                Subscription.Status.PAST_DUE,
-            ],
-        )
+class SubscriptionQuerySet(models.QuerySet):
+    def active_status(self):
+        return self.filter(status__in=Subscription.ACTIVE_STATUSES)
 
     def active(self, customer: StripeCustomer):
-        return self.filter(self._active_query(customer)).order_by("-current_period_end")
+        return (
+            self.active_status()
+            .filter(customer=customer)
+            .order_by("-current_period_end")
+        )
 
 
-class SubscriptionManager(BaseManager.from_queryset(SubscriptionQuerySet)):
+class SubscriptionManager(models.Manager.from_queryset(SubscriptionQuerySet)):
     pass
 
 
@@ -40,8 +35,13 @@ class Subscription(TimestampModel):
         TRIALING = "trialing", _("Trialing")
         ACTIVE = "active", _("Active")
         PAST_DUE = "past_due", _("Past due")
+        PAUSED = "paused", _("Paused")
         CANCELED = "canceled", _("Canceled")
         UNPAID = "unpaid", _("Unpaid")
+
+    # Statuses where the subscription still grants access (matches Stripe's
+    # billable states). Used by SubscriptionQuerySet.active and plan sync.
+    ACTIVE_STATUSES = [Status.TRIALING, Status.ACTIVE, Status.PAST_DUE]
 
     customer = models.ForeignKey(
         StripeCustomer,
@@ -52,6 +52,7 @@ class Subscription(TimestampModel):
         max_length=255,
         unique=True,
         db_index=True,
+        verbose_name=_("Stripe subscription ID"),
         help_text=_("Stripe subscription identifier"),
     )
     status = models.CharField(
@@ -76,6 +77,19 @@ class Subscription(TimestampModel):
         return f"{self.stripe_subscription_id} ({self.status})"
 
 
+class SubscriptionItemQuerySet(models.QuerySet):
+    def renewable(self):
+        return self.filter(
+            price__is_active=True,
+            price__product__is_active=True,
+            price__product__plan__is_active=True,
+        )
+
+
+class SubscriptionItemManager(models.Manager.from_queryset(SubscriptionItemQuerySet)):
+    pass
+
+
 class SubscriptionItem(TimestampModel):
     """
     Individual subscription line item linking a subscription to a price.
@@ -95,9 +109,12 @@ class SubscriptionItem(TimestampModel):
         max_length=255,
         unique=True,
         db_index=True,
+        verbose_name=_("Stripe subscription item ID"),
         help_text=_("Stripe subscription item identifier"),
     )
     quantity = models.PositiveIntegerField(default=1)
+
+    objects = SubscriptionItemManager()
 
     def __str__(self) -> str:
         return f"{self.subscription_id} x {self.quantity}"
@@ -124,12 +141,14 @@ class SubscriptionFeature(models.Model):
             # Reports
             ("generate_report", "Can generate reports"),
             # AI
-            ("use_ai_full", "Can use all AI features"),
+            ("chat_with_ai", "Can chat with AI"),
             # Achievements
+            ("create_achievement", "Can create achievements"),
             ("upload_documents", "Can upload achievement documents"),
-            ("create_achievement_unlimited", "Can create unlimited achievements"),
-            ("parse_cv", "Can parse CV"),
+            ("import_cv", "Can import CV"),
+            # Career events
+            ("create_career_event", "Can create career events"),
         ]
 
     def __str__(self) -> str:
-        return _("Subscription Feature")
+        return gettext("Subscription Feature")
