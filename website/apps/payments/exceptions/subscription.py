@@ -1,10 +1,15 @@
-from django.utils.translation import gettext_lazy as _
-from rest_framework import status
-
 from .base import PaymentError
 
 
 class SubscriptionError(PaymentError):
-    status_code = status.HTTP_400_BAD_REQUEST
-    default_code = "subscription_error"
-    default_detail = _("Subscription error")
+    """Base for subscription-domain exceptions."""
+
+
+class SubscriptionsNoItemsError(SubscriptionError):
+    """Raised when a subscription unexpectedly has no items to operate on."""
+
+    def __init__(self, subscription):
+        self.subscription = subscription
+        super().__init__(
+            f"Subscription {subscription.stripe_subscription_id} has no items"
+        )

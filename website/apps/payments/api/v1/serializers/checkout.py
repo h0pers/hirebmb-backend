@@ -9,7 +9,7 @@ from apps.payments.services.stripe.customer_service import StripeCustomerService
 class CheckoutSerializer(serializers.Serializer):
     price_id = serializers.SlugRelatedField(
         slug_field="stripe_price_id",
-        queryset=Price.objects.all(),
+        queryset=Price.checkout_objects.all(),
     )
 
     def validate(self, attrs):

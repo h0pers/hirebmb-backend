@@ -10,7 +10,6 @@ class PriceSerializer(serializers.ModelSerializer):
         model = Price
         fields = [
             "price_id",
-            "nickname",
             "amount",
             "amount_currency",
             "recurring_interval",

@@ -1,41 +1,48 @@
+import logging
 from datetime import UTC, datetime
 
 import stripe
-from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models import Q
 from stripe import Invoice as StripeInvoice
 from stripe import Subscription as StripeSubscription
 
-from apps.core.tracking import EventName, TrackingData, TrackingService
-from apps.payments.exceptions import SubscriptionError
-from apps.payments.models import Price, StripeCustomer, Subscription, SubscriptionItem
+from apps.payments import signals
+from apps.payments.exceptions import SubscriptionsNoItemsError
+from apps.payments.models import (
+    Price,
+    Product,
+    StripeCustomer,
+    Subscription,
+    SubscriptionItem,
+)
+from apps.payments.services.plan_service import PlanService
 from apps.payments.services.stripe.customer_service import StripeCustomerService
 
-
-class SubscriptionTrackingData(TrackingData):
-    subscription_name: str
-    subscription_status: str
-    subscription_price_label: str
-    subscription_period_end: datetime | None
-
-    @classmethod
-    def from_subscription(
-        cls, subscription: "Subscription"
-    ) -> "SubscriptionTrackingData":
-        item = subscription.items.select_related("price__product").first()
-        return cls(
-            subscription_name=str(item.price.product),
-            subscription_status=subscription.get_status_display(),
-            subscription_price_label=str(item.price.amount),
-            subscription_period_end=subscription.current_period_end,
-        )
+logger = logging.getLogger(__name__)
 
 
 class StripeSubscriptionService:
+    @staticmethod
+    def get_product(subscription: Subscription) -> Product:
+        return subscription.items.select_related("price__product").first().price.product
+
     @classmethod
     @transaction.atomic
     def subscribe(cls, stripe_subscription: StripeSubscription) -> Subscription:
+        subscription = cls.backfill(stripe_subscription)
+        if stripe_subscription.status == "trialing":
+            StripeCustomerService.mark_trial_used(subscription.customer.user)
+        transaction.on_commit(
+            lambda: signals.subscription_started.send_robust(
+                sender=Subscription, subscription=subscription
+            )
+        )
+        return subscription
+
+    @classmethod
+    @transaction.atomic
+    def backfill(cls, stripe_subscription: StripeSubscription) -> Subscription:
         try:
             subscription = Subscription.objects.get(
                 stripe_subscription_id=stripe_subscription.id
@@ -43,21 +50,6 @@ class StripeSubscriptionService:
         except Subscription.DoesNotExist:
             subscription = Subscription(stripe_subscription_id=stripe_subscription.id)
         cls.sync_subscription(subscription, stripe_subscription)
-        if stripe_subscription.status == "trialing":
-            StripeCustomerService.mark_trial_used(subscription.customer.user)
-        user = subscription.customer.user
-        tracking = SubscriptionTrackingData.from_subscription(subscription)
-        TrackingService.track(
-            name=EventName.SUBSCRIPTION_STARTED,
-            user_id=str(user.pk),
-            email=user.email,
-            properties=tracking,
-        )
-        TrackingService.identify(
-            user_id=str(user.pk),
-            email=user.email,
-            traits=tracking,
-        )
         return subscription
 
     @classmethod
@@ -67,28 +59,19 @@ class StripeSubscriptionService:
             cancel_at_period_end=True,
         )
         cls.sync_subscription(subscription, stripe_subscription)
-        user = subscription.customer.user
-        tracking = SubscriptionTrackingData.from_subscription(subscription)
-        TrackingService.track(
-            name=EventName.SUBSCRIPTION_CANCELLED,
-            user_id=str(user.pk),
-            email=user.email,
-            properties=tracking,
-        )
-        TrackingService.identify(
-            user_id=str(user.pk),
-            email=user.email,
-            traits=tracking,
+        transaction.on_commit(
+            lambda: signals.subscription_cancelled.send_robust(
+                sender=Subscription, subscription=subscription
+            )
         )
 
     @classmethod
     def switch_subscription(
         cls, subscription: Subscription, price: Price
     ) -> str | None:
-        """Switch to a different price and return the client_secret for 3DS if required."""
         item = subscription.items.first()
         if item is None:
-            raise SubscriptionError("Subscription has no items")
+            raise SubscriptionsNoItemsError(subscription)
 
         stripe_subscription = stripe.Subscription.modify(
             subscription.stripe_subscription_id,
@@ -103,18 +86,12 @@ class StripeSubscriptionService:
             payment_behavior="pending_if_incomplete",
         )
         cls.sync_subscription(subscription, stripe_subscription)
-        user = subscription.customer.user
-        tracking = SubscriptionTrackingData.from_subscription(subscription)
-        TrackingService.track(
-            name=EventName.SUBSCRIPTION_SWITCHED,
-            user_id=str(user.pk),
-            email=user.email,
-            properties={"new_price_id": price.stripe_price_id},
-        )
-        TrackingService.identify(
-            user_id=str(user.pk),
-            email=user.email,
-            traits=tracking,
+        transaction.on_commit(
+            lambda: signals.subscription_switched.send_robust(
+                sender=Subscription,
+                subscription=subscription,
+                new_price=price,
+            )
         )
         invoice = stripe_subscription.latest_invoice
         confirmation_secret = invoice.confirmation_secret
@@ -128,7 +105,7 @@ class StripeSubscriptionService:
     ) -> StripeInvoice:
         item = subscription.items.first()
         if item is None:
-            raise SubscriptionError("Subscription has no items")
+            raise SubscriptionsNoItemsError(subscription)
 
         return stripe.Invoice.create_preview(
             customer=subscription.customer.stripe_customer_id,
@@ -151,18 +128,10 @@ class StripeSubscriptionService:
             cancel_at_period_end=False,
         )
         cls.sync_subscription(subscription, stripe_subscription)
-        user = subscription.customer.user
-        tracking = SubscriptionTrackingData.from_subscription(subscription)
-        TrackingService.track(
-            name=EventName.SUBSCRIPTION_RENEWED,
-            user_id=str(user.pk),
-            email=user.email,
-            properties=tracking,
-        )
-        TrackingService.identify(
-            user_id=str(user.pk),
-            email=user.email,
-            traits=tracking,
+        transaction.on_commit(
+            lambda: signals.subscription_renewed.send_robust(
+                sender=Subscription, subscription=subscription
+            )
         )
 
     @classmethod
@@ -189,7 +158,7 @@ class StripeSubscriptionService:
         subscription.save()
 
         cls.sync_subscription_items(subscription, stripe_subscription)
-        cls.sync_user_groups_for_subscription(subscription)
+        cls.sync_user_plan(subscription)
 
     @staticmethod
     def sync_subscription_items(
@@ -215,18 +184,14 @@ class StripeSubscriptionService:
             subscription=subscription,
         ).delete()
 
-    @staticmethod
-    def sync_user_groups_for_subscription(subscription: Subscription):
+    @classmethod
+    def sync_user_plan(cls, subscription: Subscription) -> None:
         user = subscription.customer.user
-
-        subscription_groups = Group.objects.filter(
-            price__subscription_items__subscription=subscription,
-        ).distinct()
-
-        if subscription.status == Subscription.Status.ACTIVE:
-            user.groups.add(*subscription_groups)
+        if subscription.status in Subscription.ACTIVE_STATUSES:
+            user.plan = cls.get_product(subscription).plan
         else:
-            user.groups.remove(*subscription_groups)
+            user.plan = PlanService.get_default_free_plan()
+        user.save(update_fields=["plan"])
 
     @staticmethod
     def _to_datetime(timestamp: int | None) -> datetime | None:

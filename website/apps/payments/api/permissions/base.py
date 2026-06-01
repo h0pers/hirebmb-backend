@@ -17,11 +17,13 @@ class Feature(StrEnum):
     # Reports
     GENERATE_REPORT = "payments.generate_report"
     # AI
-    USE_AI_FULL = "payments.use_ai_full"
+    CHAT_WITH_AI = "payments.chat_with_ai"
     # Achievements
+    CREATE_ACHIEVEMENT = "payments.create_achievement"
     UPLOAD_DOCUMENTS = "payments.upload_documents"
-    CREATE_ACHIEVEMENT_UNLIMITED = "payments.create_achievement_unlimited"
-    PARSE_CV = "payments.parse_cv"
+    IMPORT_CV = "payments.import_cv"
+    # Career events
+    CREATE_CAREER_EVENT = "payments.create_career_event"
 
 
 class FeaturePermission(BasePermission):

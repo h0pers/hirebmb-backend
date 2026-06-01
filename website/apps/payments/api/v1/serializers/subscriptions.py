@@ -5,8 +5,8 @@ from rest_framework.exceptions import ValidationError
 from apps.payments.models import Price, Subscription
 from apps.payments.services.stripe.customer_service import StripeCustomerService
 
+from .plan import PlanInlineSerializer
 from .price import PriceSerializer
-from .products import ProductInlineSerializer
 
 
 class BaseActiveSubscriptionSerializer(serializers.Serializer):
@@ -37,7 +37,7 @@ class BaseActiveSubscriptionSerializer(serializers.Serializer):
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):
-    product = serializers.SerializerMethodField()
+    plan = serializers.SerializerMethodField()
     price = serializers.SerializerMethodField()
 
     class Meta:
@@ -51,20 +51,23 @@ class SubscriptionSerializer(serializers.ModelSerializer):
             "canceled_at",
             "trial_start",
             "trial_end",
-            "product",
+            "plan",
             "price",
         ]
 
     def _get_first_item(self, obj):
         if not hasattr(self, "_first_item"):
-            self._first_item = obj.items.select_related("price__product").first()
+            self._first_item = obj.items.select_related("price__product__plan").first()
         return self._first_item
 
-    def get_product(self, obj):
+    def get_plan(self, obj):
         item = self._get_first_item(obj)
         if not item or not item.price or not item.price.product:
             return None
-        return ProductInlineSerializer(item.price.product).data
+        plan = item.price.product.plan
+        if plan is None:
+            return None
+        return PlanInlineSerializer(plan).data
 
     def get_price(self, obj):
         item = self._get_first_item(obj)
@@ -76,7 +79,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
 class SubscriptionSwitchSerializer(BaseActiveSubscriptionSerializer):
     price_id = serializers.SlugRelatedField(
         slug_field="stripe_price_id",
-        queryset=Price.objects.all(),
+        queryset=Price.checkout_objects.all(),
     )
 
     def validate(self, attrs):
@@ -160,4 +163,8 @@ class RenewSubscriptionSerializer(BaseActiveSubscriptionSerializer):
         current_subscription = attrs["current_subscription"]
         if not current_subscription.cancel_at_period_end:
             raise ValidationError(_("Subscription is active"))
+        if not current_subscription.items.renewable().exists():
+            raise ValidationError(
+                _("This plan is no longer available. Pick a new plan.")
+            )
         return attrs
