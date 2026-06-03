@@ -3,7 +3,6 @@ from auth_kit.serializers.user import UserSerializer as BaseUserSerializer
 from rest_framework import serializers
 
 from apps.payments.api.v1.serializers.plan import PlanInlineSerializer
-from apps.payments.models import StripeCustomer
 from apps.payments.services import UserPlanService, UserSubscriptionFeaturesService
 from apps.payments.services.stripe import StripeCustomerService
 
@@ -26,10 +25,7 @@ class UserSerializer(BaseUserSerializer):
         ]
 
     def get_is_trial_eligible(self, obj):
-        try:
-            return StripeCustomerService.is_trial_eligible(obj)
-        except StripeCustomer.DoesNotExist:
-            return True
+        return StripeCustomerService.is_trial_eligible(obj)
 
     def get_pending_email(self, obj):
         pending = EmailAddress.objects.get_new(obj)

@@ -47,7 +47,10 @@ class StripeCustomerService:
 
     @staticmethod
     def is_trial_eligible(user: AbstractUser) -> bool:
-        return not user.stripe_customer.has_used_trial
+        try:
+            return not user.stripe_customer.has_used_trial
+        except StripeCustomer.DoesNotExist:
+            return True
 
     @staticmethod
     def get_active_subscription(user: AbstractUser) -> Subscription | None:
