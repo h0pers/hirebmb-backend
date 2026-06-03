@@ -103,6 +103,10 @@ class TestIsTrialEligible:
         StripeCustomerFactory(user=user, has_used_trial=True)
         assert StripeCustomerService.is_trial_eligible(user) is False
 
+    def test_true_when_no_stripe_customer(self):
+        user = UserFactory()
+        assert StripeCustomerService.is_trial_eligible(user) is True
+
 
 class TestGetActiveSubscription:
     def test_returns_first_active(self):
