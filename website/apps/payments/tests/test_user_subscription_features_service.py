@@ -69,6 +69,12 @@ class TestGetFeatures:
         assert set(features.keys()) == _all_feature_keys()
         assert all(v is True for v in features.values())
 
+    def test_superuser_gets_all_features(self):
+        user = UserFactory(is_superuser=True)
+        features = UserSubscriptionFeaturesService.get_features(user)
+        assert set(features.keys()) == _all_feature_keys()
+        assert all(v is True for v in features.values())
+
     def test_unrelated_permissions_ignored(self):
         plan = PlanFactory(slug="pro")
         unrelated = Permission.objects.filter(content_type__app_label="auth").first()
