@@ -8,6 +8,26 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.authentication.factories import UserFactory
+from apps.payments.factories import (
+    MarketingFeatureFactory,
+    PlanFactory,
+    PlanLimitFactory,
+    PriceFactory,
+    ProductFactory,
+    ProductMarketingFeatureFactory,
+    StripeCustomerFactory,
+    SubscriptionFactory,
+    SubscriptionItemFactory,
+)
+from apps.payments.models import (
+    MarketingFeature,
+    Plan,
+    PlanLimit,
+    Price,
+    Product,
+    ProductMarketingFeature,
+)
+from apps.tracker.factories import AchievementFactory, AchievementLinkFactory
 from apps.tracker.models import (
     Achievement,
     AchievementDocument,
@@ -121,11 +141,19 @@ LINK_TEMPLATES = [
     ("Loom Video", "https://loom.com/share/example{n}"),
 ]
 
+PLAN_FEATURES = [
+    "Unlimited achievement tracking",
+    "AI-powered performance review generation",
+    "Export to PDF & Markdown",
+    "Career timeline visualization",
+    "Skills gap analysis",
+]
+
 
 class Command(BaseCommand):
     help = "Load dummy data with realistic analytics (testing only)"
 
-    CLEANUP_MODELS = [Achievement, AchievementLink, AchievementDocument]
+    TRACKER_CLEANUP_MODELS = [Achievement, AchievementLink, AchievementDocument]
 
     def add_arguments(self, parser):
         parser.add_argument("--users", default=20, type=int)
@@ -155,12 +183,21 @@ class Command(BaseCommand):
         else:
             User.objects.all().delete()
 
-        for model in self.CLEANUP_MODELS:
+        for model in self.TRACKER_CLEANUP_MODELS:
             model.objects.all().delete()
         CareerEvent.objects.all().delete()
 
-        for _ in range(options["users"]):
-            UserFactory()
+        ProductMarketingFeature.objects.all().delete()
+        MarketingFeature.objects.all().delete()
+        Price.objects.all().delete()
+        Product.objects.all().delete()
+        PlanLimit.objects.all().delete()
+        Plan.objects.all().delete()
+
+        pro_plan, pro_price = self._create_payments_catalog()
+
+        users = [UserFactory() for _ in range(options["users"])]
+        self._create_user_subscriptions(users, pro_price)
 
         target_email = options["user"] or admin_email
         target_user = None
@@ -178,18 +215,58 @@ class Command(BaseCommand):
                 target_user, options["achievements"], options["months"]
             )
         else:
-            # Fallback: plain random achievements across all users
-            from apps.tracker.factories import (
-                AchievementFactory,
-                AchievementLinkFactory,
-            )
-
             for _ in range(options["achievements"]):
                 AchievementFactory()
             for _ in range(options["achievements"] // 2):
                 AchievementLinkFactory()
 
         self.stdout.write(self.style.SUCCESS("Dummy data loaded successfully"))
+
+    def _create_payments_catalog(self):
+        pro_plan = PlanFactory(
+            name="Pro",
+            slug="pro",
+            description="Full access for professionals",
+            is_active=True,
+            is_default_free=False,
+        )
+        PlanLimitFactory(
+            plan=pro_plan,
+            metric="tracker.reports",
+            period=PlanLimit.Period.MONTH,
+            period_count=1,
+            limit=50,
+        )
+
+        features = [MarketingFeatureFactory(text=text) for text in PLAN_FEATURES]
+        pro_product = ProductFactory(
+            name="hirebmb Pro",
+            description="Track your career wins, generate review evidence",
+            plan=pro_plan,
+            is_active=True,
+            is_popular=True,
+        )
+        for feature in features:
+            ProductMarketingFeatureFactory(
+                product=pro_product,
+                marketing_feature=feature,
+                is_included=True,
+            )
+
+        pro_price = PriceFactory(
+            product=pro_product,
+            recurring_interval=Price.BillingInterval.MONTH,
+            recurring_interval_count=1,
+            is_active=True,
+        )
+        return pro_plan, pro_price
+
+    def _create_user_subscriptions(self, users, pro_price):
+        for i, user in enumerate(users):
+            customer = StripeCustomerFactory(user=user)
+            if i % 2 == 0:
+                subscription = SubscriptionFactory(customer=customer)
+                SubscriptionItemFactory(subscription=subscription, price=pro_price)
 
     def _create_career_events(self, user):
         for event in CAREER_EVENTS:
@@ -199,7 +276,6 @@ class Command(BaseCommand):
         today = date.today()
         window_start = today - timedelta(days=months * 30)
 
-        # Build a pool of completion dates: 70% spread, 20% last 30 days, 10% consecutive streak
         completed_count = int(count * 0.55)
         spread_count = int(completed_count * 0.7)
         recent_count = int(completed_count * 0.2)
@@ -241,7 +317,7 @@ class Command(BaseCommand):
                         days=random.randint(1, months * 30)
                     )
 
-            ach = Achievement.objects.create(
+            ach = AchievementFactory(
                 user=user,
                 name=name,
                 status=status,
@@ -250,7 +326,6 @@ class Command(BaseCommand):
                 completion_date=completion_date,
             )
 
-            # Spread created_at across the historical window for timeline analytics
             created_offset = random.randint(0, (today - window_start).days)
             Achievement.objects.filter(pk=ach.pk).update(
                 created_at=window_start + timedelta(days=created_offset)
@@ -260,10 +335,9 @@ class Command(BaseCommand):
             if tags:
                 ach.tags.set(random.sample(tags, k=min(2, len(tags))))
 
-            # Add links to ~35% of completed achievements (portfolio readiness)
             if status == Achievement.Status.COMPLETED and random.random() < 0.35:
                 link_name, link_url = random.choice(LINK_TEMPLATES)
-                AchievementLink.objects.create(
+                AchievementLinkFactory(
                     achievement=ach,
                     name=link_name,
                     link=link_url.format(n=ach.pk),
