@@ -1,5 +1,40 @@
 # hirebmb-backend
 
+## Local Development
+
+### Debug (hot reload, mounts source)
+
+```bash
+docker compose -f docker-compose.debug.yml up --build
+```
+
+Backend available at `http://localhost`.
+
+### Tests
+
+```bash
+# Build test image first (only needed when deps change)
+docker build --target development -t backend:test .
+
+# Run full test suite
+docker compose -f docker-compose.test.yml run --rm test
+
+# Run specific test file
+docker compose -f docker-compose.test.yml run --rm test pytest apps/payments/tests/test_something.py
+
+# Run with coverage
+docker compose -f docker-compose.test.yml run --rm test ./pytest.sh --ci
+```
+
+### Production (local smoke test)
+
+```bash
+# Uses pre-built image from GHCR - does not build locally
+docker compose up
+```
+
+---
+
 ## VPS First-Time Setup
 
 Before the first deploy, run these commands on the VPS to register the systemd service. This is a one-time manual step — the deploy workflow does not handle it.
